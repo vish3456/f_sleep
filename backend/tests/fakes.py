@@ -1,0 +1,85 @@
+"""Lightweight async in-memory MongoDB double for fast unit/API tests."""
+
+from copy import deepcopy
+from typing import Any
+
+from pymongo import DESCENDING
+from pymongo.errors import DuplicateKeyError
+
+
+def _matches(doc: dict[str, Any], query: dict[str, Any]) -> bool:
+    for key, expected in query.items():
+        actual = doc.get(key)
+        if isinstance(expected, dict):
+            if "$in" in expected and actual not in expected["$in"]:
+                return False
+        else:
+            if actual != expected:
+                return False
+    return True
+
+
+class InMemoryCursor:
+    def __init__(self, docs: list[dict[str, Any]]) -> None:
+        self._docs = docs
+
+    def sort(self, field: str, direction: int = 1) -> "InMemoryCursor":
+        reverse = direction == DESCENDING
+        self._docs.sort(key=lambda d: d.get(field, ""), reverse=reverse)
+        return self
+
+    async def to_list(self, length: int | None = None) -> list[dict[str, Any]]:
+        result = self._docs if length is None else self._docs[:length]
+        return [deepcopy(doc) for doc in result]
+
+
+class InMemoryCollection:
+    def __init__(self, unique_keys: list[tuple[str, ...]] | None = None) -> None:
+        self._docs: list[dict[str, Any]] = []
+        self._unique_keys = unique_keys or []
+
+    async def find_one(self, query: dict[str, Any]) -> dict[str, Any] | None:
+        for doc in self._docs:
+            if _matches(doc, query):
+                return deepcopy(doc)
+        return None
+
+    def find(self, query: dict[str, Any]) -> InMemoryCursor:
+        matched = [doc for doc in self._docs if _matches(doc, query)]
+        return InMemoryCursor(matched)
+
+    async def insert_one(self, document: dict[str, Any]) -> None:
+        for key_tuple in self._unique_keys:
+            candidate = tuple(document.get(k) for k in key_tuple)
+            for existing in self._docs:
+                if tuple(existing.get(k) for k in key_tuple) == candidate:
+                    raise DuplicateKeyError(f"Duplicate key for {key_tuple}")
+        self._docs.append(deepcopy(document))
+
+    async def update_one(self, query: dict[str, Any], update: dict[str, Any]) -> None:
+        for doc in self._docs:
+            if _matches(doc, query):
+                if "$set" in update:
+                    doc.update(deepcopy(update["$set"]))
+                return
+
+    async def delete_many(self, query: dict[str, Any]) -> int:
+        kept = [doc for doc in self._docs if not _matches(doc, query)]
+        deleted_count = len(self._docs) - len(kept)
+        self._docs = kept
+        return deleted_count
+
+
+class InMemoryMongoDatabase:
+    def __init__(self) -> None:
+        self._collections: dict[str, InMemoryCollection] = {
+            "users": InMemoryCollection(unique_keys=[("_id",), ("email",)]),
+            "user_settings": InMemoryCollection(unique_keys=[("user_id",)]),
+            "user_preferences": InMemoryCollection(unique_keys=[("user_id",)]),
+            "user_interests": InMemoryCollection(unique_keys=[("user_id", "interest_key")]),
+        }
+
+    def __getitem__(self, name: str) -> InMemoryCollection:
+        if name not in self._collections:
+            self._collections[name] = InMemoryCollection()
+        return self._collections[name]

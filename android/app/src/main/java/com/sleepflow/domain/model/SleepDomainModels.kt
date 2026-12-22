@@ -1,0 +1,122 @@
+package com.sleepflow.domain.model
+
+enum class ContentCategory(val key: String, val displayName: String) {
+    SCIENCE_AND_TECHNOLOGY("science_and_technology", "Science & Technology"),
+    HISTORY("history", "History"),
+    MYSTERY("mystery", "Mystery"),
+    SPACE_AND_ASTRONOMY("space_and_astronomy", "Space & Astronomy"),
+    PSYCHOLOGY("psychology", "Psychology"),
+    PHILOSOPHY("philosophy", "Philosophy"),
+    MYTHOLOGY("mythology", "Mythology"),
+    FICTION_AND_STORYTELLING("fiction_and_storytelling", "Fiction & Storytelling"),
+    GENERAL_KNOWLEDGE("general_knowledge", "General Knowledge"),
+    NATURE_AND_WILDLIFE("nature_and_wildlife", "Nature & Wildlife"),
+    EDUCATIONAL_PODCASTS("educational_podcasts", "Educational Podcasts");
+
+    companion object {
+        fun fromKey(key: String): ContentCategory? =
+            entries.firstOrNull { it.key.equals(key.trim(), ignoreCase = true) }
+    }
+}
+
+enum class NarrationStyle(val key: String, val displayName: String) {
+    CALM("calm", "Calm"),
+    WARM("warm", "Warm"),
+    STORYTELLER("storyteller", "Storyteller"),
+    DOCUMENTARY("documentary", "Documentary"),
+    WHISPERED("whispered", "Whispered");
+
+    companion object {
+        fun fromKey(key: String): NarrationStyle =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: CALM
+    }
+}
+
+enum class ContentMode(val key: String, val displayName: String) {
+    AI_GENERATED("ai_generated", "AI Stories"),
+    CURATED("curated", "Curated"),
+    HYBRID("hybrid", "Balanced Mix");
+
+    companion object {
+        fun fromKey(key: String): ContentMode =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: HYBRID
+    }
+}
+
+enum class ContentIntensity(val key: String, val displayName: String) {
+    VERY_LOW("very_low", "Very Calm"),
+    LOW("low", "Calm"),
+    MODERATE("moderate", "Engaging");
+
+    companion object {
+        fun fromKey(key: String): ContentIntensity =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: LOW
+    }
+}
+
+/**
+ * Adaptive session pacing stages used as personalization strategies.
+ * These are NOT medically validated sleep stages.
+ */
+enum class SessionStage(val key: String, val displayName: String) {
+    BEGINNING("beginning", "Beginning"),
+    MIDDLE("middle", "Middle"),
+    WIND_DOWN("wind_down", "Wind-down"),
+    FINAL("final", "Final"),
+}
+
+enum class SleepTimerPreset(val minutes: Int, val label: String) {
+    FIFTEEN(15, "15 min"),
+    THIRTY(30, "30 min"),
+    FORTY_FIVE(45, "45 min"),
+    SIXTY(60, "60 min"),
+    NINETY(90, "90 min"),
+    ONE_TWENTY(120, "120 min");
+
+    companion object {
+        const val MIN_CUSTOM_MINUTES = 5
+        const val MAX_CUSTOM_MINUTES = 240
+        val DEFAULT = SIXTY
+
+        fun isValidCustomMinutes(minutes: Int): Boolean =
+            minutes in MIN_CUSTOM_MINUTES..MAX_CUSTOM_MINUTES
+    }
+}
+
+data class AuthUser(
+    val userId: String,
+    val email: String,
+    val displayName: String?,
+    val onboardingCompleted: Boolean,
+)
+
+data class AuthSession(
+    val accessToken: String,
+    val refreshToken: String,
+    val user: AuthUser,
+)
+
+data class UserProfile(
+    val userId: String,
+    val email: String,
+    val displayName: String?,
+    val onboardingCompleted: Boolean,
+    val languageCode: String = "en",
+    val defaultSessionMinutes: Int = SleepTimerPreset.DEFAULT.minutes,
+    val narrationStyle: NarrationStyle = NarrationStyle.CALM,
+    val narrationSpeed: Float = 1.0f,
+    val preferredContentMode: ContentMode = ContentMode.HYBRID,
+    val preferredIntensity: ContentIntensity = ContentIntensity.LOW,
+    val interests: List<String> = emptyList(),
+)
+
+data class ProfileUpdate(
+    val displayName: String? = null,
+    val onboardingCompleted: Boolean? = null,
+    val languageCode: String? = null,
+    val defaultSessionMinutes: Int? = null,
+    val narrationStyle: NarrationStyle? = null,
+    val narrationSpeed: Float? = null,
+    val preferredContentMode: ContentMode? = null,
+    val preferredIntensity: ContentIntensity? = null,
+)

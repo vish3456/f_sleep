@@ -1,0 +1,14 @@
+package com.sleepflow.features.navigation
+
+object SleepFlowRoutes {
+    const val SPLASH = "splash"
+    const val WELCOME = "welcome"
+    const val AUTH_SIGN_UP = "auth/signup"
+    const val AUTH_SIGN_IN = "auth/signin"
+    const val INTERESTS_ONBOARDING = "onboarding/interests"
+    const val INTERESTS_EDIT = "interests/edit"
+    const val NARRATION_ONBOARDING = "onboarding/narration"
+    const val TIMER_ONBOARDING = "onboarding/timer"
+    const val HOME = "home"
+    const val SETTINGS = "settings"
+}

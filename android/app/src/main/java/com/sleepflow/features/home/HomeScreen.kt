@@ -1,0 +1,204 @@
+package com.sleepflow.features.home
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sleepflow.core.design.components.MidnightBackground
+import com.sleepflow.core.design.components.SleepFlowCard
+import com.sleepflow.core.design.components.SleepFlowPrimaryButton
+import com.sleepflow.core.design.components.SleepFlowSecondaryButton
+import com.sleepflow.core.design.theme.SleepFlowSpacing
+import com.sleepflow.core.design.theme.SleepFlowTheme
+import com.sleepflow.domain.repository.ProfileRepository
+import java.util.Locale
+
+@Composable
+fun HomeRoute(
+    profileRepository: ProfileRepository,
+    refreshKey: Int,
+    onEditInterestsClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+) {
+    val viewModel: HomeViewModel = viewModel(
+        factory = HomeViewModel.Factory(profileRepository),
+    )
+    val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(refreshKey) {
+        if (refreshKey > 0) viewModel.refreshProfile()
+    }
+
+    HomeScreen(
+        uiState = uiState,
+        onStartNightClick = viewModel::onStartNightClicked,
+        onDismissNotice = viewModel::onDismissNotice,
+        onRetryClick = viewModel::refreshProfile,
+        onEditInterestsClick = onEditInterestsClick,
+        onSettingsClick = onSettingsClick,
+    )
+}
+
+@Composable
+fun HomeScreen(
+    uiState: HomeUiState,
+    onStartNightClick: () -> Unit,
+    onDismissNotice: () -> Unit,
+    onRetryClick: () -> Unit,
+    onEditInterestsClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    MidnightBackground(modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(horizontal = SleepFlowSpacing.lg, vertical = SleepFlowSpacing.xl),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = "✦",
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 28.sp,
+            )
+            Spacer(Modifier.height(SleepFlowSpacing.md))
+            Text(
+                text = uiState.greeting,
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(SleepFlowSpacing.xs))
+            Text(
+                text = "Let the day gently fade away.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+
+            Spacer(Modifier.height(SleepFlowSpacing.xl))
+            SleepFlowPrimaryButton(
+                text = "Start my night",
+                onClick = onStartNightClick,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(SleepFlowSpacing.sm))
+
+            if (uiState.isLoading) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.secondary)
+            } else {
+                SleepFlowCard {
+                    Text(
+                        text = "Tonight's setup",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(SleepFlowSpacing.xs))
+                    Text(
+                        text = String.format(
+                            Locale.US,
+                            "Timer: %d min · %s (%.2fx) · %d topics",
+                            uiState.defaultSessionMinutes,
+                            uiState.narrationStyle.displayName,
+                            uiState.narrationSpeed,
+                            uiState.interestCount,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            uiState.errorMessage?.let { error ->
+                Spacer(Modifier.height(SleepFlowSpacing.sm))
+                Text(
+                    text = error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                )
+                TextButton(onClick = onRetryClick) {
+                    Text("Retry", color = MaterialTheme.colorScheme.secondary)
+                }
+            }
+
+            uiState.statusNotice?.let { notice ->
+                Spacer(Modifier.height(SleepFlowSpacing.md))
+                SleepFlowCard {
+                    Text(
+                        text = notice,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.height(SleepFlowSpacing.xs))
+                    TextButton(
+                        onClick = onDismissNotice,
+                        modifier = Modifier.align(Alignment.End),
+                    ) {
+                        Text(
+                            text = "Dismiss",
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(SleepFlowSpacing.lg))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SleepFlowSpacing.sm),
+            ) {
+                SleepFlowSecondaryButton(
+                    text = "Interests",
+                    onClick = onEditInterestsClick,
+                    modifier = Modifier.weight(1f),
+                )
+                SleepFlowSecondaryButton(
+                    text = "Settings",
+                    onClick = onSettingsClick,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF080B18)
+@Composable
+private fun HomeScreenPreview() {
+    SleepFlowTheme {
+        HomeScreen(
+            uiState = HomeUiState(
+                displayName = "Aarav",
+                defaultSessionMinutes = 45,
+                interestCount = 4,
+            ),
+            onStartNightClick = {},
+            onDismissNotice = {},
+            onRetryClick = {},
+            onEditInterestsClick = {},
+            onSettingsClick = {},
+        )
+    }
+}

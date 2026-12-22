@@ -1,0 +1,87 @@
+# SleepFlow
+
+SleepFlow is an AI-powered, Android-first bedtime companion designed to eliminate unnecessary scrolling, searching, and decision-making before sleep.
+
+> "Your interests. Your stories. Your quiet time. Without the endless scrolling."
+
+## Architecture
+- **Android (`android/`)** — Native Kotlin + Jetpack Compose + Material 3 + MVVM / Clean Architecture. Owns UI, permissions, user-initiated voice capture, playback, timers, and local persistence.
+- **Backend (`backend/`)** — Python + FastAPI modular monolith (`api`, `core`, `database`, `models`, `schemas`, `repositories`, `services`). Owns FastAPI JWT authentication (Argon2id password hashing), user profiles, content intelligence, recommendations, voice command interpretation, and session orchestration.
+- **Database (`database/mongodb/`)** — **MongoDB Atlas** accessed via PyMongo `AsyncMongoClient`, with `$jsonSchema` validation, compound/unique/partial indexes, Atlas Vector Search readiness (768-dim cosine index), and strict application-layer user isolation (`UserScopedRepository`) across all 14 domain collections.
+- **Storage (`backend/app/services/storage/`)** — Pluggable `StorageProvider` interface (`LocalDiskStorageProvider` for dev; S3 / Cloudflare R2 adapter slot for production).
+- **AI Layer (`backend/app/services/ai/`)** — Interchangeable `AIProvider` interface so Gemini or another LLM provider can be swapped without coupling domain logic.
+
+## Repository Layout
+```text
+sleepflow-starter-kit/
+├── android/
+├── backend/
+├── database/mongodb/
+│   ├── init_schema.py
+│   └── atlas_vector_index.json
+├── docs/
+│   ├── product-requirements.md
+│   ├── architecture.md
+│   ├── database-schema.md
+│   ├── api-contract.md
+│   ├── android-module-plan.md
+│   ├── screen-architecture.md
+│   ├── sprint-1-plan.md
+│   ├── sprint-progress.md
+│   └── technical-decisions.md
+└── .gitignore
+```
+
+## Prerequisites
+- Android Studio (with bundled JBR OpenJDK 21 / JDK 17+) and Android SDK 36
+- Python 3.11+
+- MongoDB Atlas cluster (M0 free tier works great) or local MongoDB instance
+
+## Backend Quick Start
+```powershell
+cd sleepflow-starter-kit/backend
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+copy .env.example .env
+pytest -v
+uvicorn app.main:app --reload
+```
+- OpenAPI docs: `http://127.0.0.1:8000/docs`
+- Liveness probe: `http://127.0.0.1:8000/health`
+- Readiness probe: `http://127.0.0.1:8000/health/ready`
+
+## MongoDB Atlas Schema Bootstrap
+1. Set `MONGODB_URI`, `MONGODB_DB_NAME=sleepflow`, and a random 32+ char `JWT_SECRET_KEY` in `backend/.env`.
+2. From `sleepflow-starter-kit/`, apply `$jsonSchema` validators and indexes for all 14 collections:
+   ```powershell
+   .\backend\.venv\Scripts\python.exe .\database\mongodb\init_schema.py
+   ```
+   Or from `sleepflow-starter-kit\backend\`:
+   ```powershell
+   .\.venv\Scripts\python.exe ..\database\mongodb\init_schema.py
+   ```
+3. *(Sprint 4+)* In MongoDB Atlas → **Search & Vector Search**, create the vector index defined in `database/mongodb/atlas_vector_index.json`.
+
+## Android Quick Start
+```powershell
+cd sleepflow-starter-kit/android
+# Set JAVA_HOME to Android Studio JBR (or JDK 17) and ANDROID_HOME to your Android SDK
+.\gradlew.bat testDebugUnitTest assembleDebug
+```
+Debug builds target `http://10.0.2.2:8000/api/v1/` (Android emulator loopback to host FastAPI server).
+
+## Configuration
+Copy `backend/.env.example` to `backend/.env`. Never commit `.env` or secrets. Keep `MONGODB_URI`, `JWT_SECRET_KEY`, and storage/AI credentials strictly on the backend.
+
+## Sprint Status
+- **Sprint 1 — Foundation:** Complete (MongoDB Atlas schema, JWT/Argon2id helpers, `StorageProvider`, Midnight Minimal design system, Gradle 8.13 wrapper).
+- **Sprint 2 — Onboarding, Auth & Personalization:** Complete (`/api/v1/auth/*`, MongoDB-backed `/api/v1/profile*` with `DELETE /api/v1/profile`, Android Splash → Welcome → Auth → Interests → Narration → Timer → Home → Settings flow).
+- **Next — Sprint 3:** AI Content Generation & TTS Narration.
+
+## Product Guardrails
+- Inactivity is **not** proof of sleep.
+- SleepFlow cannot power off or forcibly lock the device; it stops playback when the configured session timer ends.
+- Voice capture is user-initiated only; no always-on wake-word listening in v1.
+- Raw voice recordings are not stored by default (`voice_commands` enforces `additionalProperties: false`).
+- Curated external content must be legally reusable/licensed and preserve source attribution.

@@ -1,0 +1,51 @@
+# SleepFlow — Technical Decisions (ADR Log)
+
+## ADR-001: Preserve `sleepflow-starter-kit/` Layout & Avoid Ancestor Git Mutations
+- **Decision:** Keep all code inside `sleepflow-starter-kit/` without moving files or running `git init` automatically.
+- **Rationale:** The parent workspace (`s_flow/`) currently has no `.git` directory and inherits an unrelated ancestor repository (`C:\Users\rajpu\.git`).
+
+## ADR-002: Modular Monolith Backend (FastAPI)
+- **Decision:** Organize the backend as a single FastAPI modular monolith (`api/`, `core/`, `database/`, `models/`, `schemas/`, `repositories/`, `services/`) with thin route handlers.
+- **Rationale:** Matches Master Spec §4.2, avoids premature microservices complexity, and keeps domain boundaries explicit.
+
+## ADR-003: Superseded by ADR-010 (MongoDB Schema Validators)
+- *Previous Supabase SQL migration decision superseded when switching primary database from Supabase PostgreSQL to MongoDB Atlas.*
+
+## ADR-004: Default Embedding Dimension (`768`, Cosine Similarity)
+- **Decision:** Configure `content_embeddings` and `database/mongodb/atlas_vector_index.json` for `768`-dimensional cosine embeddings.
+- **Rationale:** Matches common Gemini / sentence-embedding output dimensions for future Atlas Vector Search (Sprint 4+).
+
+## ADR-005: Privacy-First Voice Command Storage
+- **Decision:** `voice_commands` uses `additionalProperties: false` in its MongoDB `$jsonSchema` validator and stores only transcripts, intents, parameters, routing mode, and execution status — **no** raw audio fields.
+- **Rationale:** Satisfies Master Spec §3.3, §5, and §9 privacy requirements (user-initiated capture only, no always-on listening, no default raw audio retention).
+
+## ADR-006: Android Toolchain Alignment (Gradle 8.13 / AGP 8.13.2 / Kotlin 2.2.0 / SDK 36)
+- **Decision:** Align Gradle plugin versions to AGP `8.13.2`, Kotlin `2.2.0`, Compose compiler plugin `2.2.0`, `compileSdk = 36`, `targetSdk = 35`, `minSdk = 26`, and explicit JVM 17 target.
+- **Rationale:** Matches the locally installed Android Studio JBR (OpenJDK 21), cached plugins, and installed Android SDK 36 platform.
+
+## ADR-007: Consolidate Design System into `com.sleepflow.core.design`
+- **Decision:** Replace the starter `com.sleepflow.ui.theme` package with `com.sleepflow.core.design.theme` and `com.sleepflow.core.design.components`.
+- **Rationale:** Matches Master Spec §4.1 package structure and provides a single source of truth for Midnight Minimal tokens and reusable components.
+
+## ADR-008: Superseded by ADR-011 (FastAPI JWT + Argon2id Auth)
+- *Previous Supabase JWT placeholder decision superseded by FastAPI-managed JWT + Argon2id authentication.*
+
+## ADR-009: Interchangeable `AIProvider` Interface
+- **Decision:** Define an abstract `AIProvider` interface (`app/services/ai/provider.py`) with normalized dataclasses before adding any Gemini or LLM SDK dependency.
+- **Rationale:** Keeps content generation and voice intent classification decoupled from a single vendor per Master Spec §7.
+
+## ADR-010: MongoDB Atlas via PyMongo `AsyncMongoClient` (Replaces Supabase PostgreSQL)
+- **Decision:** Use **MongoDB Atlas** as SleepFlow's primary database via official `pymongo[srv]>=4.10,<5.0` (`AsyncMongoClient`), avoiding deprecated `motor`. Define all 14 domain collections with strict `$jsonSchema` validators, unique/compound/partial indexes (`backend/app/database/schema.py`), `database/mongodb/init_schema.py`, and `database/mongodb/atlas_vector_index.json`.
+- **Rationale:** User selected MongoDB Atlas for schema flexibility and future Atlas Vector Search support. PyMongo's built-in async client is the official forward-looking driver.
+
+## ADR-011: FastAPI JWT + Argon2id Auth & Application-Layer User Isolation
+- **Decision:** Implement authentication directly in FastAPI using `PyJWT` (separate `access` and `refresh` token types) and `argon2-cffi` (`Argon2id`) backed by MongoDB's `users` collection. Replace database-level RLS with mandatory application-layer isolation via `UserScopedRepository` (`backend/app/repositories/base.py`), which unconditionally overwrites `user_id` (or `_id` for `users`) from the verified JWT.
+- **Rationale:** MongoDB does not ship Supabase-style RLS; centralizing owner scoping in a base repository prevents accidental cross-user data leaks.
+
+## ADR-012: Pluggable `StorageProvider` for Generated Audio Assets
+- **Decision:** Define `StorageProvider` (`backend/app/services/storage/provider.py`) with `LocalDiskStorageProvider` (including path-traversal protection) for dev/tests and `S3CompatibleStorageProvider` as the Sprint 3 production slot for AWS S3 / Cloudflare R2.
+- **Rationale:** Avoids storing large binary audio blobs inside MongoDB documents while keeping object storage interchangeable and backend-controlled.
+
+## ADR-013: Android Manual DI, Kotlinx Serialization & Debug-Only Cleartext Config
+- **Decision:** Use a lightweight manual `AppContainer` (`SleepFlowApplication.container`), `kotlinx-serialization-json` + Retrofit `converter-kotlinx-serialization`, DataStore token persistence, and `res/xml/network_security_config.xml` (release blocks all cleartext; debug allows cleartext only for `10.0.2.2`, `127.0.0.1`, and `localhost`).
+- **Rationale:** Avoids annotation-processing overhead (Hilt/KAPT) in early sprints, matches Kotlin 2.2 cleanly, and keeps release builds HTTPS-only while letting emulator testing reach the local FastAPI server.
