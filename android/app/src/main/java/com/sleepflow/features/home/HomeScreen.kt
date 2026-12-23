@@ -36,6 +36,7 @@ import java.util.Locale
 fun HomeRoute(
     profileRepository: ProfileRepository,
     refreshKey: Int,
+    onStartNightClick: () -> Unit,
     onEditInterestsClick: () -> Unit,
     onSettingsClick: () -> Unit,
 ) {
@@ -50,8 +51,7 @@ fun HomeRoute(
 
     HomeScreen(
         uiState = uiState,
-        onStartNightClick = viewModel::onStartNightClicked,
-        onDismissNotice = viewModel::onDismissNotice,
+        onStartNightClick = onStartNightClick,
         onRetryClick = viewModel::refreshProfile,
         onEditInterestsClick = onEditInterestsClick,
         onSettingsClick = onSettingsClick,
@@ -62,7 +62,6 @@ fun HomeRoute(
 fun HomeScreen(
     uiState: HomeUiState,
     onStartNightClick: () -> Unit,
-    onDismissNotice: () -> Unit,
     onRetryClick: () -> Unit,
     onEditInterestsClick: () -> Unit,
     onSettingsClick: () -> Unit,
@@ -143,27 +142,6 @@ fun HomeScreen(
                 }
             }
 
-            uiState.statusNotice?.let { notice ->
-                Spacer(Modifier.height(SleepFlowSpacing.md))
-                SleepFlowCard {
-                    Text(
-                        text = notice,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(SleepFlowSpacing.xs))
-                    TextButton(
-                        onClick = onDismissNotice,
-                        modifier = Modifier.align(Alignment.End),
-                    ) {
-                        Text(
-                            text = "Dismiss",
-                            color = MaterialTheme.colorScheme.secondary,
-                        )
-                    }
-                }
-            }
-
             Spacer(Modifier.height(SleepFlowSpacing.lg))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -195,7 +173,6 @@ private fun HomeScreenPreview() {
                 interestCount = 4,
             ),
             onStartNightClick = {},
-            onDismissNotice = {},
             onRetryClick = {},
             onEditInterestsClick = {},
             onSettingsClick = {},

@@ -48,20 +48,6 @@ class HomeViewModel(
         }
     }
 
-    fun onStartNightClicked() {
-        _uiState.update { current ->
-            current.copy(
-                statusNotice = "AI story generation and audio playback arrive in Sprints 3–6. " +
-                    "Your ${current.defaultSessionMinutes} min session will stop playback " +
-                    "automatically without powering off your phone.",
-            )
-        }
-    }
-
-    fun onDismissNotice() {
-        _uiState.update { it.copy(statusNotice = null) }
-    }
-
     class Factory(
         private val profileRepository: ProfileRepository,
     ) : ViewModelProvider.Factory {

@@ -3,11 +3,19 @@ package com.sleepflow.data.remote
 import com.sleepflow.data.remote.dto.AccountDeletionResponseDto
 import com.sleepflow.data.remote.dto.AuthTokenResponseDto
 import com.sleepflow.data.remote.dto.AuthUserDto
+import com.sleepflow.data.remote.dto.ContentGenerateRequestDto
+import com.sleepflow.data.remote.dto.ContentGenerateResponseDto
+import com.sleepflow.data.remote.dto.ContentListResponseDto
+import com.sleepflow.data.remote.dto.FeedbackCreateRequestDto
+import com.sleepflow.data.remote.dto.FeedbackResponseDto
 import com.sleepflow.data.remote.dto.InterestUpdateRequestDto
 import com.sleepflow.data.remote.dto.InterestUpdateResponseDto
 import com.sleepflow.data.remote.dto.LoginRequestDto
 import com.sleepflow.data.remote.dto.ProfileResponseDto
 import com.sleepflow.data.remote.dto.ProfileUpdateRequestDto
+import com.sleepflow.data.remote.dto.RecommendationQueueResponseDto
+import com.sleepflow.data.remote.dto.RecommendationRequestDto
+import com.sleepflow.data.remote.dto.RecommendedItemDto
 import com.sleepflow.data.remote.dto.RefreshTokenRequestDto
 import com.sleepflow.data.remote.dto.RegisterRequestDto
 import retrofit2.http.Body
@@ -15,6 +23,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Query
 
 interface SleepFlowApi {
 
@@ -41,4 +50,23 @@ interface SleepFlowApi {
 
     @POST("profile/interests")
     suspend fun saveInterests(@Body request: InterestUpdateRequestDto): InterestUpdateResponseDto
+
+    @POST("content/generate")
+    suspend fun generateContent(@Body request: ContentGenerateRequestDto): ContentGenerateResponseDto
+
+    @GET("content")
+    suspend fun listContent(@Query("limit") limit: Int = 20): ContentListResponseDto
+
+    @POST("recommendations")
+    suspend fun getRecommendations(@Body request: RecommendationRequestDto): RecommendationQueueResponseDto
+
+    @GET("recommendations/next")
+    suspend fun getNextRecommendation(
+        @Query("session_stage") sessionStage: String = "beginning",
+        @Query("content_mode") contentMode: String? = null,
+        @Query("exclude_content_ids") excludeContentIds: List<String> = emptyList(),
+    ): RecommendedItemDto
+
+    @POST("feedback")
+    suspend fun submitFeedback(@Body request: FeedbackCreateRequestDto): FeedbackResponseDto
 }

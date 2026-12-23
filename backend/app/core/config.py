@@ -35,7 +35,9 @@ class Settings(BaseSettings):
 
     # AI provider settings (behind interchangeable AIProvider interface).
     ai_provider: str = "gemini"
-    ai_model_name: str = ""
+    ai_model_name: str = "gemini-3.5-flash-lite"
+    ai_allow_local_fallback: bool = True
+    ai_max_retries: int = 2
     gemini_api_key: str = ""
 
     model_config = SettingsConfigDict(

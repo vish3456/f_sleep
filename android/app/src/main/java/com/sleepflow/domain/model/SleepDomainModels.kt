@@ -62,8 +62,64 @@ enum class SessionStage(val key: String, val displayName: String) {
     BEGINNING("beginning", "Beginning"),
     MIDDLE("middle", "Middle"),
     WIND_DOWN("wind_down", "Wind-down"),
-    FINAL("final", "Final"),
+    FINAL("final", "Final");
+
+    companion object {
+        fun forProgress(elapsedFraction: Float): SessionStage = when {
+            elapsedFraction < 0.25f -> BEGINNING
+            elapsedFraction < 0.65f -> MIDDLE
+            elapsedFraction < 0.90f -> WIND_DOWN
+            else -> FINAL
+        }
+    }
 }
+
+data class ContentChunk(
+    val chunkIndex: Int,
+    val text: String,
+    val audioStorageKey: String? = null,
+    val safetyStatus: String = "approved",
+)
+
+data class ContentItem(
+    val contentId: String,
+    val title: String,
+    val description: String? = null,
+    val category: String,
+    val contentType: String = "story",
+    val sourceType: String = "ai_generated",
+    val durationSeconds: Int? = null,
+    val narrationStyle: String? = null,
+    val intensityLevel: String = "low",
+    val sourceName: String? = null,
+    val sourceUrl: String? = null,
+    val attribution: String? = null,
+    val generationModel: String? = null,
+)
+
+enum class FeedbackType(val key: String) {
+    LIKE("like"),
+    DISLIKE("dislike"),
+    SKIP("skip"),
+    RATING("rating"),
+}
+
+data class RecommendedStory(
+    val content: ContentItem,
+    val chunks: List<ContentChunk>,
+    val score: Float = 0f,
+    val reason: String = "",
+)
+
+data class GeneratedStoryResult(
+    val jobId: String? = null,
+    val cacheHit: Boolean = false,
+    val provider: String = "local_template",
+    val modelName: String = "",
+    val latencyMs: Int = 0,
+    val content: ContentItem,
+    val chunks: List<ContentChunk>,
+)
 
 enum class SleepTimerPreset(val minutes: Int, val label: String) {
     FIFTEEN(15, "15 min"),

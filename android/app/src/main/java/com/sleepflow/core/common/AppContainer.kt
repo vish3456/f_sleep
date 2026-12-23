@@ -5,15 +5,22 @@ import com.sleepflow.core.network.ApiClientFactory
 import com.sleepflow.data.local.DataStoreTokenStore
 import com.sleepflow.data.local.TokenStore
 import com.sleepflow.data.repository.AuthRepositoryImpl
+import com.sleepflow.data.repository.ContentRepositoryImpl
 import com.sleepflow.data.repository.ProfileRepositoryImpl
+import com.sleepflow.data.repository.RecommendationRepositoryImpl
 import com.sleepflow.domain.repository.AuthRepository
+import com.sleepflow.domain.repository.ContentRepository
 import com.sleepflow.domain.repository.ProfileRepository
+import com.sleepflow.domain.repository.RecommendationRepository
+import com.sleepflow.features.playback.AndroidTtsNarrationEngine
+import com.sleepflow.features.playback.NarrationEngine
 
 /**
  * Lightweight manual dependency container keeping DI explicit and free of heavy frameworks.
  */
 class AppContainer(context: Context) {
-    val tokenStore: TokenStore = DataStoreTokenStore(context.applicationContext)
+    private val appContext = context.applicationContext
+    val tokenStore: TokenStore = DataStoreTokenStore(appContext)
     private val api = ApiClientFactory.create(tokenStore)
     val authRepository: AuthRepository = AuthRepositoryImpl(api = api, tokenStore = tokenStore)
     val profileRepository: ProfileRepository = ProfileRepositoryImpl(
@@ -21,4 +28,14 @@ class AppContainer(context: Context) {
         authRepository = authRepository,
         tokenStore = tokenStore,
     )
+    val contentRepository: ContentRepository = ContentRepositoryImpl(
+        api = api,
+        authRepository = authRepository,
+    )
+    val recommendationRepository: RecommendationRepository = RecommendationRepositoryImpl(
+        api = api,
+        authRepository = authRepository,
+    )
+
+    fun createNarrationEngine(): NarrationEngine = AndroidTtsNarrationEngine(appContext)
 }

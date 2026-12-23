@@ -16,8 +16,11 @@ private val Context.sessionDataStore: DataStore<Preferences> by preferencesDataS
 
 interface TokenStore {
     val cachedEmailFlow: Flow<String?>
+    val debugBaseUrlFlow: Flow<String?>
     suspend fun getAccessToken(): String?
     suspend fun getRefreshToken(): String?
+    suspend fun getDebugBaseUrl(): String?
+    suspend fun saveDebugBaseUrl(url: String)
     suspend fun saveTokens(accessToken: String, refreshToken: String, email: String)
     suspend fun clear()
 }
@@ -26,9 +29,14 @@ class DataStoreTokenStore(private val context: Context) : TokenStore {
     private val keyAccessToken = stringPreferencesKey("access_token")
     private val keyRefreshToken = stringPreferencesKey("refresh_token")
     private val keyEmail = stringPreferencesKey("cached_email")
+    private val keyDebugBaseUrl = stringPreferencesKey("debug_base_url")
 
     override val cachedEmailFlow: Flow<String?> = context.sessionDataStore.data.map { prefs ->
         prefs[keyEmail]
+    }
+
+    override val debugBaseUrlFlow: Flow<String?> = context.sessionDataStore.data.map { prefs ->
+        prefs[keyDebugBaseUrl]
     }
 
     override suspend fun getAccessToken(): String? =
@@ -36,6 +44,20 @@ class DataStoreTokenStore(private val context: Context) : TokenStore {
 
     override suspend fun getRefreshToken(): String? =
         context.sessionDataStore.data.first()[keyRefreshToken]
+
+    override suspend fun getDebugBaseUrl(): String? =
+        context.sessionDataStore.data.first()[keyDebugBaseUrl]
+
+    override suspend fun saveDebugBaseUrl(url: String) {
+        val cleaned = url.trim().let { if (it.isNotEmpty() && !it.endsWith("/")) "$it/" else it }
+        context.sessionDataStore.edit { prefs ->
+            if (cleaned.isEmpty()) {
+                prefs.remove(keyDebugBaseUrl)
+            } else {
+                prefs[keyDebugBaseUrl] = cleaned
+            }
+        }
+    }
 
     override suspend fun saveTokens(accessToken: String, refreshToken: String, email: String) {
         context.sessionDataStore.edit { prefs ->

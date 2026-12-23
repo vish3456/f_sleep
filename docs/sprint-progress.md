@@ -5,8 +5,8 @@
 |---|---|---|
 | **Sprint 1** | Foundation (repo, backend, MongoDB Atlas schema, JWT/Argon2id auth, StorageProvider, Android shell, Midnight Minimal, docs) | **Complete** |
 | **Sprint 2** | Onboarding, `/api/v1/auth/*`, Personalization & MongoDB Profile APIs | **Complete** |
-| Sprint 3 | AI Content Generation, TTS Narration & S3/R2 Audio Storage | Pending |
-| Sprint 4 | Recommendation Engine & Curated Content (+ Atlas Vector Search later) | Pending |
+| **Sprint 3** | AI Content Generation, Safety Checks, Content APIs & Android TTS Player | **Complete** |
+| **Sprint 4** | Recommendation Engine, Curated Public-Domain Content & Feedback | **Complete** |
 | Sprint 5 | Voice Interaction (SpeechRecognizer + Hybrid Intent Router) | Pending |
 | Sprint 6 | Media3 Playback & Sleep Session Management | Pending |
 | Sprint 7 | End-to-End Integration, Offline & Privacy Testing | Pending |
@@ -33,8 +33,26 @@
 - [x] Backend `pytest` (22/22 passed) + live probe (`/health` 200, `/health/ready` `"ready"`, `/api/v1/profile` 401 unauth) verified.
 - [x] Android `testDebugUnitTest` (11/11 passed) + `assembleDebug` (`BUILD SUCCESSFUL`) verified.
 
-## Sprint 3 Entry Checklist (AI Content Generation & Narration)
-1. Configure `AI_MODEL_NAME` and `GEMINI_API_KEY` (or chosen provider key) in `backend/.env`.
-2. Implement concrete `AIProvider` adapter under `backend/app/services/ai/`.
-3. Build chunked bedtime content generation pipeline (`services/generation/`), safety/quality checks, and `generation_jobs` / `generated_content` MongoDB persistence.
-4. Add `/api/v1/content/generate`, `GET /api/v1/content/{content_id}`, and Android TextToSpeech initial narration preview.
+## Sprint 3 Checklist
+- [x] `AIProvider` extended with chunking, token, cost, latency, and prompt-version metadata.
+- [x] `GeminiAIProvider` (REST via `httpx`, `x-goog-api-key` header auth, JSON mode, bounded retries) and `LocalCalmAIProvider` fallback implemented behind `resolve_ai_provider`.
+- [x] Bedtime safety & quality validator (`services/generation/safety.py`) blocks distressing text and prohibited clinical sleep claims.
+- [x] MongoDB `ContentRepository` (`generation_jobs`, `generated_content`, `content_items`) + `/api/v1/content/generate`, `GET /content`, `POST /content/search`, `GET /content/{content_id}` implemented with caching.
+- [x] Android `AndroidTtsNarrationEngine` (`TTS_SERVICE` manifest query), `ContentRepositoryImpl`, `SessionPlayerViewModel`, `SessionPlayerScreen` (adaptive pacing indicator, timer countdown, `+15 min`, chunk controls, transcript toggle, "Another story", quiet Session Complete view) wired directly to Home's **Start my night**.
+- [x] Backend `pytest` (**27/27 passed**) + live probe verified.
+- [x] Android `testDebugUnitTest` (**14/14 passed**) + `assembleDebug` (`BUILD SUCCESSFUL`) verified.
+
+## Sprint 4 Checklist
+- [x] Verified public-domain curated catalogue (`services/content/curated_seed.py` — 3 sources, 8 calm items with UUID5 IDs, `source_url`, and `attribution`) + `database/mongodb/seed_curated.py` CLI.
+- [x] Deterministic weighted-scoring recommendation engine (`0.35*interest + 0.20*duration + 0.20*feedback + 0.15*novelty + 0.10*stage_style`) supporting `hybrid`, `curated`, and `ai_generated` modes.
+- [x] `FeedbackRepository` & `FeedbackService` persisting `user_feedback` and dynamically evolving `user_interests.preference_score` (`[0.05, 1.00]`).
+- [x] `/api/v1/recommendations`, `/api/v1/recommendations/next`, and `/api/v1/feedback` (`POST`/`GET`) routes mounted.
+- [x] Android `RecommendationRepositoryImpl`, personalized queue auto-loading in `SessionPlayerViewModel`, curated source attribution, personalization reason, **Like** / **Not for me** controls, skip tracking, and **Up next** preview card.
+- [x] Fixed FastAPI `RequestValidationError` serialization via `jsonable_encoder` for Pydantic `@model_validator` errors.
+- [x] Backend `pytest` (**32/32 passed**) + live probe verified.
+- [x] Android `testDebugUnitTest` (**16/16 passed**) + `assembleDebug` (`BUILD SUCCESSFUL`) verified.
+
+## Sprint 5 Entry Checklist (Voice Interaction)
+1. Build hybrid backend intent router (`services/voice/`): deterministic rule-based commands + `AIProvider.classify_intent(...)` fallback.
+2. Add `POST /api/v1/sessions/{session_id}/commands` logging transcripts/intents (NO raw audio) in `voice_commands`.
+3. Add Android `SpeechRecognizer` wrapper with on-demand `RECORD_AUDIO` permission request (tap-to-talk only, zero background listening) and voice command overlay in `SessionPlayerScreen`.

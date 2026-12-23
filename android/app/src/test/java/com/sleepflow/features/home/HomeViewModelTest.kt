@@ -10,9 +10,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -41,20 +39,6 @@ class HomeViewModelTest {
         assertEquals(45, state.defaultSessionMinutes)
         assertEquals(2, state.interestCount)
         assertNull(state.errorMessage)
-    }
-
-    @Test
-    fun onStartNightClicked_setsNoticeAndDismissClearsIt() = runTest {
-        val repo = FakeProfileRepository()
-        val viewModel = HomeViewModel(repo)
-        advanceUntilIdle()
-
-        viewModel.onStartNightClicked()
-        assertNotNull(viewModel.uiState.value.statusNotice)
-        assertTrue(viewModel.uiState.value.statusNotice!!.contains("45 min"))
-
-        viewModel.onDismissNotice()
-        assertNull(viewModel.uiState.value.statusNotice)
     }
 
     @Test

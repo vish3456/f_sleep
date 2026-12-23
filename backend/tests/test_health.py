@@ -50,3 +50,10 @@ def test_docs_and_openapi():
     assert "/api/v1/auth/me" in paths
     assert "/api/v1/profile" in paths
     assert "/api/v1/profile/interests" in paths
+    assert "/api/v1/content/generate" in paths
+    assert "/api/v1/content" in paths
+    assert "/api/v1/content/search" in paths
+    assert "/api/v1/content/{content_id}" in paths
+    assert "/api/v1/recommendations" in paths
+    assert "/api/v1/recommendations/next" in paths
+    assert "/api/v1/feedback" in paths

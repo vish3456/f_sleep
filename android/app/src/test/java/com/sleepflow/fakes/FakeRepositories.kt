@@ -3,12 +3,25 @@ package com.sleepflow.fakes
 import com.sleepflow.core.common.AppResult
 import com.sleepflow.domain.model.AuthSession
 import com.sleepflow.domain.model.AuthUser
+import com.sleepflow.domain.model.ContentChunk
+import com.sleepflow.domain.model.ContentItem
+import com.sleepflow.domain.model.ContentMode
+import com.sleepflow.domain.model.FeedbackType
+import com.sleepflow.domain.model.GeneratedStoryResult
+import com.sleepflow.domain.model.NarrationStyle
 import com.sleepflow.domain.model.ProfileUpdate
+import com.sleepflow.domain.model.RecommendedStory
+import com.sleepflow.domain.model.SessionStage
 import com.sleepflow.domain.model.UserProfile
 import com.sleepflow.domain.repository.AuthRepository
+import com.sleepflow.domain.repository.ContentRepository
 import com.sleepflow.domain.repository.ProfileRepository
+import com.sleepflow.domain.repository.RecommendationRepository
+import com.sleepflow.features.playback.NarrationEngine
+import com.sleepflow.features.playback.NarrationState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 class FakeAuthRepository(
     var nextResult: AppResult<AuthSession> = AppResult.Success(
@@ -96,6 +109,155 @@ class FakeProfileRepository(
     override suspend fun deleteAccount(): AppResult<Unit> {
         nextError?.let { return AppResult.Error(it) }
         deleted = true
+        return AppResult.Success(Unit)
+    }
+}
+
+class FakeContentRepository(
+    var nextStory: GeneratedStoryResult = GeneratedStoryResult(
+        jobId = "job-1",
+        cacheHit = false,
+        provider = "local_template",
+        modelName = "sleepflow-calm-template-v1",
+        content = ContentItem(
+            contentId = "content-1",
+            title = "Quiet Harbor Lanterns",
+            description = "An evening reflection by still water.",
+            category = "history",
+        ),
+        chunks = listOf(
+            ContentChunk(0, "Part one opens quietly by the harbor."),
+            ContentChunk(1, "Part two drifts gently across calm water."),
+            ContentChunk(2, "Part three settles softly into rest."),
+        ),
+    ),
+    var nextError: String? = null,
+) : ContentRepository {
+    var generateCalls = 0
+    var lastExcludeContentIds: List<String> = emptyList()
+    var lastExcludeTitles: List<String> = emptyList()
+
+    override suspend fun generateStory(
+        topic: String?,
+        categoryKey: String?,
+        narrationStyle: NarrationStyle?,
+        sessionStage: SessionStage,
+        allowCache: Boolean,
+        excludeContentIds: List<String>,
+        excludeTitles: List<String>,
+    ): AppResult<GeneratedStoryResult> {
+        generateCalls += 1
+        lastExcludeContentIds = excludeContentIds
+        lastExcludeTitles = excludeTitles
+        nextError?.let { return AppResult.Error(it) }
+        return AppResult.Success(nextStory)
+    }
+
+    override suspend fun listContent(limit: Int): AppResult<List<ContentItem>> =
+        nextError?.let { AppResult.Error(it) } ?: AppResult.Success(listOf(nextStory.content))
+}
+
+class FakeNarrationEngine : NarrationEngine {
+    private val _state = MutableStateFlow(NarrationState(isReady = true, isSpeaking = false))
+    override val state: StateFlow<NarrationState> = _state
+
+    var spokenTexts = mutableListOf<String>()
+    var stopCount = 0
+    var shutdownCalled = false
+    private var lastOnCompleted: (() -> Unit)? = null
+
+    override fun speak(text: String, speed: Float, utteranceId: String, onCompleted: () -> Unit) {
+        spokenTexts.add(text)
+        lastOnCompleted = onCompleted
+        _state.value = NarrationState(isReady = true, isSpeaking = true)
+    }
+
+    fun triggerComplete() {
+        val cb = lastOnCompleted
+        lastOnCompleted = null
+        _state.value = NarrationState(isReady = true, isSpeaking = false)
+        cb?.invoke()
+    }
+
+    override fun stop() {
+        stopCount += 1
+        _state.value = NarrationState(isReady = true, isSpeaking = false)
+    }
+
+    override fun shutdown() {
+        shutdownCalled = true
+        stop()
+    }
+}
+
+class FakeRecommendationRepository(
+    var queue: List<RecommendedStory> = listOf(
+        RecommendedStory(
+            content = ContentItem(
+                contentId = "rec-1",
+                title = "Voyager Quiet Journey",
+                description = "Calm outer-space reflection.",
+                category = "space_and_astronomy",
+                sourceType = "external_curated",
+                sourceName = "NASA Science Public Domain",
+                attribution = "Public-domain reference via NASA Science.",
+            ),
+            chunks = listOf(
+                ContentChunk(0, "Part one drifts beyond Neptune."),
+                ContentChunk(1, "Part two crosses silent dark space."),
+                ContentChunk(2, "Part three settles peacefully into night."),
+            ),
+            score = 0.85f,
+            reason = "Matches your Space And Astronomy interest",
+        ),
+        RecommendedStory(
+            content = ContentItem(
+                contentId = "rec-2",
+                title = "Lanterns by Still Water",
+                description = "Peaceful pond at dusk.",
+                category = "nature_and_wildlife",
+                sourceType = "external_curated",
+                sourceName = "Project Gutenberg",
+                attribution = "Adapted from public domain via Project Gutenberg.",
+            ),
+            chunks = listOf(ContentChunk(0, "Still water reflects faint stars.")),
+            score = 0.72f,
+            reason = "Curated public-domain pick (Project Gutenberg)",
+        ),
+    ),
+    var nextError: String? = null,
+) : RecommendationRepository {
+    var getQueueCalls = 0
+    val submittedFeedback = mutableListOf<Pair<String, FeedbackType>>()
+
+    override suspend fun getQueue(
+        sessionStage: SessionStage,
+        contentMode: ContentMode?,
+        limit: Int,
+        excludeContentIds: List<String>,
+    ): AppResult<List<RecommendedStory>> {
+        getQueueCalls += 1
+        nextError?.let { return AppResult.Error(it) }
+        return AppResult.Success(queue.filterNot { it.content.contentId in excludeContentIds })
+    }
+
+    override suspend fun getNext(
+        sessionStage: SessionStage,
+        contentMode: ContentMode?,
+        excludeContentIds: List<String>,
+    ): AppResult<RecommendedStory> {
+        nextError?.let { return AppResult.Error(it) }
+        val next = queue.firstOrNull { it.content.contentId !in excludeContentIds }
+            ?: return AppResult.Error("No items left")
+        return AppResult.Success(next)
+    }
+
+    override suspend fun submitFeedback(
+        contentId: String,
+        feedbackType: FeedbackType,
+        rating: Int?,
+    ): AppResult<Unit> {
+        submittedFeedback.add(contentId to feedbackType)
         return AppResult.Success(Unit)
     }
 }

@@ -1,5 +1,6 @@
 package com.sleepflow.core.network
 
+import com.sleepflow.BuildConfig
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import retrofit2.HttpException
@@ -22,7 +23,12 @@ object ApiErrorParser {
     fun messageFor(throwable: Throwable): String {
         return when (throwable) {
             is HttpException -> parseHttpBody(throwable)
-            is IOException -> "Unable to reach SleepFlow. Check your connection and try again."
+            is IOException -> if (BuildConfig.DEBUG) {
+                "Unable to reach SleepFlow (${throwable.javaClass.simpleName}). " +
+                    "Check that the backend is running and your phone/PC share Wi-Fi."
+            } else {
+                "Unable to reach SleepFlow. Check your connection and try again."
+            }
             else -> throwable.message ?: "Something went wrong. Please try again."
         }
     }

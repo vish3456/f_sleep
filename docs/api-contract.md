@@ -80,9 +80,35 @@ All `/api/v1/profile*` routes require `Authorization: Bearer <access-jwt>` and i
 
 ---
 
-## Planned Endpoints (Sprints 3–6)
+## Content & Generation Endpoints (`/api/v1/content`) — Implemented (Sprint 3)
 
-### Sessions (Sprint 4 & 6)
+All `/api/v1/content*` routes require `Authorization: Bearer <access-jwt>`.
+
+| Method | Path | Summary |
+|---|---|---|
+| `POST` | `/api/v1/content/generate` | Runs the AI pipeline (user context → cache check → `AIProvider` → bedtime safety check → `generation_jobs` + `generated_content` + `content_items` persistence). Falls back to `LocalCalmAIProvider` when `GEMINI_API_KEY` is unset and `AI_ALLOW_LOCAL_FALLBACK=true`. |
+| `GET` | `/api/v1/content` | Lists published content items (filterable by `category`, `content_type`, `limit`). |
+| `POST` | `/api/v1/content/search` | Searches published content using metadata filters and case-insensitive title match. |
+| `GET` | `/api/v1/content/{content_id}` | Returns published content item, ordered approved chunks, and `full_text`. |
+
+---
+
+## Recommendations & Feedback (`/api/v1/recommendations`, `/api/v1/feedback`) — Implemented (Sprint 4)
+
+All endpoints require `Authorization: Bearer <access-jwt>`.
+
+| Method | Path | Summary |
+|---|---|---|
+| `POST` | `/api/v1/recommendations` | Returns a deterministic weighted-scoring queue (`0.35*interest + 0.20*duration + 0.20*feedback + 0.15*novelty + 0.10*stage_style`) across `hybrid`, `curated`, or `ai_generated` modes with transparent `breakdown` and `reason`. Auto-seeds verified public-domain catalogue when needed. |
+| `GET` | `/api/v1/recommendations/next` | Returns the top recommended item (respecting `exclude_content_ids`) with ordered chunks ready for narration. |
+| `POST` | `/api/v1/feedback` | Records `like`, `dislike`, `skip`, or `rating` (1–5) (`201 Created`) and evolves `user_interests.preference_score`. |
+| `GET` | `/api/v1/feedback` | Lists authenticated user's feedback history (newest first). |
+
+---
+
+## Planned Endpoints (Sprints 5–6)
+
+### Sessions (Sprint 6)
 | Method | Path | Notes |
 |---|---|---|
 | `POST` | `/api/v1/sessions` | Create sleep session (supports `Idempotency-Key` header). |
@@ -92,29 +118,10 @@ All `/api/v1/profile*` routes require `Authorization: Bearer <access-jwt>` and i
 | `POST` | `/api/v1/sessions/{session_id}/complete` | Mark session completed/stopped with UTC `ended_at`. |
 | `POST` | `/api/v1/sessions/{session_id}/events` | Record playback/interaction event. |
 
-### Content (Sprint 3 & 4)
-| Method | Path | Notes |
-|---|---|---|
-| `POST` | `/api/v1/content/generate` | Trigger chunked AI content generation job (stores audio via `StorageProvider`). |
-| `GET` | `/api/v1/content/{content_id}` | Retrieve content item with attribution & safety metadata. |
-| `GET` | `/api/v1/content` | Filter published content catalogue. |
-| `POST` | `/api/v1/content/search` | Metadata search (Atlas Vector Search added once catalogue warrants it). |
-
-### Recommendations (Sprint 4)
-| Method | Path | Notes |
-|---|---|---|
-| `POST` | `/api/v1/recommendations` | Build ranked queue using deterministic weighted score. |
-| `GET` | `/api/v1/recommendations/next` | Fetch next recommended item for current session context. |
-
 ### Voice (Sprint 5)
 | Method | Path | Notes |
 |---|---|---|
 | `POST` | `/api/v1/sessions/{session_id}/commands` | Interpret user-initiated voice transcript (rule-based + LLM fallback) and return structured command action. |
-
-### Feedback (Sprint 4)
-| Method | Path | Notes |
-|---|---|---|
-| `POST` | `/api/v1/feedback` | Record `like`, `dislike`, `skip`, or `rating` (1–5) to evolve personalization profile. |
 
 ## Shared Enums
 - **`ContentCategory` (11):** `science_and_technology`, `history`, `mystery`, `space_and_astronomy`, `psychology`, `philosophy`, `mythology`, `fiction_and_storytelling`, `general_knowledge`, `nature_and_wildlife`, `educational_podcasts`

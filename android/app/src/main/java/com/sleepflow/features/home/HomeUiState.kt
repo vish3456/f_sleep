@@ -11,7 +11,6 @@ data class HomeUiState(
     val interestCount: Int = 0,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
-    val statusNotice: String? = null,
 ) {
     val greeting: String
         get() = if (!displayName.isNullOrBlank()) "Good evening, $displayName" else "SleepFlow"

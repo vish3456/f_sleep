@@ -22,7 +22,12 @@ object ApiClientFactory {
             .connectTimeout(NetworkConfig.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(NetworkConfig.READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .writeTimeout(NetworkConfig.WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            .addInterceptor(AuthInterceptor(tokenStore))
+
+        if (BuildConfig.DEBUG) {
+            clientBuilder.addInterceptor(DebugBaseUrlInterceptor(tokenStore))
+        }
+
+        clientBuilder.addInterceptor(AuthInterceptor(tokenStore))
 
         if (BuildConfig.DEBUG) {
             clientBuilder.addInterceptor(

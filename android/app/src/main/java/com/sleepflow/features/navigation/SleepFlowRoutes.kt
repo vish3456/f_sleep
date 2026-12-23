@@ -10,5 +10,6 @@ object SleepFlowRoutes {
     const val NARRATION_ONBOARDING = "onboarding/narration"
     const val TIMER_ONBOARDING = "onboarding/timer"
     const val HOME = "home"
+    const val SESSION_PLAYER = "session/player"
     const val SETTINGS = "settings"
 }

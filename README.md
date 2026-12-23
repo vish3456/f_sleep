@@ -77,7 +77,9 @@ Copy `backend/.env.example` to `backend/.env`. Never commit `.env` or secrets. K
 ## Sprint Status
 - **Sprint 1 — Foundation:** Complete (MongoDB Atlas schema, JWT/Argon2id helpers, `StorageProvider`, Midnight Minimal design system, Gradle 8.13 wrapper).
 - **Sprint 2 — Onboarding, Auth & Personalization:** Complete (`/api/v1/auth/*`, MongoDB-backed `/api/v1/profile*` with `DELETE /api/v1/profile`, Android Splash → Welcome → Auth → Interests → Narration → Timer → Home → Settings flow).
-- **Next — Sprint 3:** AI Content Generation & TTS Narration.
+- **Sprint 3 — AI Content Generation & Narration:** Complete (`GeminiAIProvider` using `gemini-3.5-flash-lite` + `LocalCalmAIProvider` 33-story fallback, safety checks, `/api/v1/content/*`, Android `TextToSpeech` `SessionPlayerScreen`).
+- **Sprint 4 — Recommendation Engine & Curated Content:** Complete (verified public-domain curated seed, deterministic weighted scoring, `/api/v1/recommendations*`, `/api/v1/feedback` interest evolution, Android personalized queue + attribution + Like/Not for me + Up Next).
+- **Next — Sprint 5:** Voice Interaction (`SpeechRecognizer` + hybrid intent router).
 
 ## Product Guardrails
 - Inactivity is **not** proof of sleep.

@@ -1,6 +1,9 @@
 package com.sleepflow.features.authentication
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,21 +20,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.sleepflow.BuildConfig
 import com.sleepflow.core.design.components.MidnightBackground
+import com.sleepflow.core.design.components.SleepFlowCard
 import com.sleepflow.core.design.components.SleepFlowPrimaryButton
+import com.sleepflow.core.design.components.SleepFlowSecondaryButton
+import com.sleepflow.core.design.components.SleepFlowSelectableChip
 import com.sleepflow.core.design.components.SleepFlowTextField
 import com.sleepflow.core.design.components.SleepFlowTopBar
 import com.sleepflow.core.design.theme.SleepFlowSpacing
+import com.sleepflow.core.network.NetworkConfig
+import com.sleepflow.data.local.TokenStore
 import com.sleepflow.domain.repository.AuthRepository
+import kotlinx.coroutines.launch
 
 @Composable
 fun AuthRoute(
     authRepository: AuthRepository,
+    tokenStore: TokenStore,
     initialSignUpMode: Boolean,
     onBackClick: () -> Unit,
     onAuthenticated: (onboardingCompleted: Boolean) -> Unit,
@@ -40,6 +55,9 @@ fun AuthRoute(
         factory = AuthViewModel.Factory(authRepository, initialSignUpMode),
     )
     val uiState by viewModel.uiState.collectAsState()
+    val savedDebugUrl by tokenStore.debugBaseUrlFlow.collectAsState(initial = null)
+    val activeDebugUrl = savedDebugUrl?.takeIf { it.isNotBlank() } ?: NetworkConfig.apiBaseUrl
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.authenticatedOnboardingCompleted) {
         uiState.authenticatedOnboardingCompleted?.let { completed ->
@@ -49,6 +67,10 @@ fun AuthRoute(
 
     AuthScreen(
         uiState = uiState,
+        activeDebugUrl = if (BuildConfig.DEBUG) activeDebugUrl else null,
+        onSaveDebugUrl = { url ->
+            coroutineScope.launch { tokenStore.saveDebugBaseUrl(url) }
+        },
         onBackClick = onBackClick,
         onDisplayNameChanged = viewModel::onDisplayNameChanged,
         onEmailChanged = viewModel::onEmailChanged,
@@ -58,9 +80,12 @@ fun AuthRoute(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AuthScreen(
     uiState: AuthUiState,
+    activeDebugUrl: String? = null,
+    onSaveDebugUrl: (String) -> Unit = {},
     onBackClick: () -> Unit,
     onDisplayNameChanged: (String) -> Unit,
     onEmailChanged: (String) -> Unit,
@@ -68,6 +93,8 @@ fun AuthScreen(
     onSubmit: () -> Unit,
     onToggleMode: () -> Unit,
 ) {
+    var showDevApiEditor by remember { mutableStateOf(false) }
+    var draftDevUrl by remember(activeDebugUrl) { mutableStateOf(activeDebugUrl.orEmpty()) }
     MidnightBackground {
         Column(
             modifier = Modifier
@@ -151,6 +178,67 @@ fun AuthScreen(
                     },
                     color = MaterialTheme.colorScheme.secondary,
                 )
+            }
+
+            if (activeDebugUrl != null) {
+                Spacer(Modifier.height(SleepFlowSpacing.xl))
+                TextButton(
+                    onClick = { showDevApiEditor = !showDevApiEditor },
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    Text(
+                        text = if (showDevApiEditor) {
+                            "Hide Dev API"
+                        } else {
+                            "Dev API: $activeDebugUrl · Change"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                if (showDevApiEditor) {
+                    SleepFlowCard {
+                        Text(
+                            text = "Debug server URL",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(SleepFlowSpacing.xs))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(SleepFlowSpacing.xs),
+                            verticalArrangement = Arrangement.spacedBy(SleepFlowSpacing.xs),
+                        ) {
+                            listOf(
+                                "LAN 192.168.31.160" to "http://192.168.31.160:8000/api/v1/",
+                                "Emulator 10.0.2.2" to "http://10.0.2.2:8000/api/v1/",
+                                "USB 127.0.0.1" to "http://127.0.0.1:8000/api/v1/",
+                            ).forEach { (label, presetUrl) ->
+                                SleepFlowSelectableChip(
+                                    label = label,
+                                    selected = draftDevUrl.trim() == presetUrl,
+                                    onClick = { draftDevUrl = presetUrl },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(SleepFlowSpacing.sm))
+                        SleepFlowTextField(
+                            value = draftDevUrl,
+                            onValueChange = { draftDevUrl = it },
+                            label = "API Base URL",
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        )
+                        Spacer(Modifier.height(SleepFlowSpacing.sm))
+                        SleepFlowSecondaryButton(
+                            text = "Save server URL",
+                            onClick = {
+                                onSaveDebugUrl(draftDevUrl)
+                                showDevApiEditor = false
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 """Lightweight async in-memory MongoDB double for fast unit/API tests."""
 
+import re
 from copy import deepcopy
 from typing import Any
 
@@ -12,6 +13,17 @@ def _matches(doc: dict[str, Any], query: dict[str, Any]) -> bool:
         actual = doc.get(key)
         if isinstance(expected, dict):
             if "$in" in expected and actual not in expected["$in"]:
+                return False
+            if "$nin" in expected and actual in expected["$nin"]:
+                return False
+            if "$lte" in expected and (actual is None or actual > expected["$lte"]):
+                return False
+            if "$regex" in expected:
+                flags = re.IGNORECASE if "i" in str(expected.get("$options", "")) else 0
+                if not isinstance(actual, str) or re.search(expected["$regex"], actual, flags) is None:
+                    return False
+        elif isinstance(actual, list):
+            if expected not in actual:
                 return False
         else:
             if actual != expected:
@@ -77,6 +89,13 @@ class InMemoryMongoDatabase:
             "user_settings": InMemoryCollection(unique_keys=[("user_id",)]),
             "user_preferences": InMemoryCollection(unique_keys=[("user_id",)]),
             "user_interests": InMemoryCollection(unique_keys=[("user_id", "interest_key")]),
+            "content_sources": InMemoryCollection(unique_keys=[("_id",), ("name",)]),
+            "content_items": InMemoryCollection(unique_keys=[("_id",)]),
+            "user_feedback": InMemoryCollection(unique_keys=[("_id",)]),
+            "generation_jobs": InMemoryCollection(unique_keys=[("_id",)]),
+            "generated_content": InMemoryCollection(
+                unique_keys=[("_id",), ("generation_job_id", "chunk_index")]
+            ),
         }
 
     def __getitem__(self, name: str) -> InMemoryCollection:

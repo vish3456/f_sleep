@@ -47,5 +47,13 @@
 - **Rationale:** Avoids storing large binary audio blobs inside MongoDB documents while keeping object storage interchangeable and backend-controlled.
 
 ## ADR-013: Android Manual DI, Kotlinx Serialization & Debug-Only Cleartext Config
-- **Decision:** Use a lightweight manual `AppContainer` (`SleepFlowApplication.container`), `kotlinx-serialization-json` + Retrofit `converter-kotlinx-serialization`, DataStore token persistence, and `res/xml/network_security_config.xml` (release blocks all cleartext; debug allows cleartext only for `10.0.2.2`, `127.0.0.1`, and `localhost`).
-- **Rationale:** Avoids annotation-processing overhead (Hilt/KAPT) in early sprints, matches Kotlin 2.2 cleanly, and keeps release builds HTTPS-only while letting emulator testing reach the local FastAPI server.
+- **Decision:** Use a lightweight manual `AppContainer` (`SleepFlowApplication.container`), `kotlinx-serialization-json` + Retrofit `converter-kotlinx-serialization`, DataStore token persistence, and `res/xml/network_security_config.xml` (release blocks all cleartext; debug allows cleartext only via local dev config).
+- **Rationale:** Avoids annotation-processing overhead (Hilt/KAPT) in early sprints, matches Kotlin 2.2 cleanly, and keeps release builds HTTPS-only while letting emulator/LAN testing reach the local FastAPI server.
+
+## ADR-014: Gemini REST Adapter, Local Calm Fallback & Android TextToSpeech
+- **Decision:** Implement `GeminiAIProvider` using `httpx.AsyncClient` with `x-goog-api-key` header auth (never URL query params), structured JSON mode, bounded retries, token/cost/latency tracking, and `LocalCalmAIProvider` as an opt-out fallback (`AI_ALLOW_LOCAL_FALLBACK=true`). On Android, wrap system `TextToSpeech` behind `NarrationEngine` with `<action android:name="android.intent.action.TTS_SERVICE" />` declared under `<queries>`.
+- **Rationale:** Lets developers test the complete Sprint 3 generation-to-narration flow immediately without blocking on API billing/keys, switches cleanly to live Gemini once `GEMINI_API_KEY` is added, and keeps narration swappable for server-side TTS + Media3 in Sprint 6.
+
+## ADR-015: Deterministic Weighted Recommendation Engine & Verified Public-Domain Seed
+- **Decision:** Implement a transparent deterministic weighted scorer (`0.35*interest + 0.20*duration + 0.20*feedback + 0.15*novelty + 0.10*stage_style`) backed by 8 verified public-domain curated items across 3 sources (Project Gutenberg, NASA Science Public Domain, Wikimedia Public Domain Texts) with deterministic UUID5 IDs and explicit `source_url` / `attribution`. User feedback (`like`/`dislike`/`skip`/`rating`) dynamically evolves `user_interests.preference_score` clamped to `[0.05, 1.00]`.
+- **Rationale:** Matches Master Spec §3.2C (avoid premature deep-learning rankers), respects licensing/attribution guardrails, and lets queues work cleanly in `hybrid`, `curated`, and `ai_generated` modes. Also fixed FastAPI `RequestValidationError` serialization via `jsonable_encoder(exc.errors())` so Pydantic `@model_validator` errors cleanly return HTTP `422` instead of `500`.

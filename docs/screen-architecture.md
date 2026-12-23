@@ -41,5 +41,5 @@ Splash
 ```
 
 ## Implementation Status (12 Screens)
-- **Implemented (Sprint 2):** Splash, Welcome & Onboarding, Authentication (Sign Up / Sign In), Interest Selection (11 categories, onboarding + edit modes), Narration Preferences, Timer Configuration, Home Dashboard (personalized greeting, live setup card, Start my night), and Settings (edit narration/timer/interests, privacy note, sign out, delete account & data).
-- **Planned (Sprints 3–6):** Session Player, Voice Interaction Interface (tap-to-talk overlay), Session Completion, and Listening History.
+- **Implemented (Sprints 2–3):** Splash, Welcome & Onboarding, Authentication (Sign Up / Sign In), Interest Selection (11 categories, onboarding + edit modes), Narration Preferences, Timer Configuration, Home Dashboard ("Start my night"), Session Player (TTS narration, chunk controls, timer countdown, `+15 min`, adaptive pacing indicator, transcript toggle, "Another story"), and Session Completion ("Good night" quiet completion view), plus Settings (narration, timer, interests, privacy note, sign out, delete account).
+- **Planned (Sprints 4–6):** Voice Interaction Interface (tap-to-talk overlay) and Listening History (plus Media3 background playback upgrade).

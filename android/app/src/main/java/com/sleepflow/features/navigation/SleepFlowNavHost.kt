@@ -17,6 +17,7 @@ import com.sleepflow.features.onboarding.NarrationPreferencesScreen
 import com.sleepflow.features.onboarding.OnboardingPreferencesViewModel
 import com.sleepflow.features.onboarding.SplashRoute
 import com.sleepflow.features.onboarding.WelcomeScreen
+import com.sleepflow.features.playback.SessionPlayerRoute
 import com.sleepflow.features.settings.SettingsRoute
 import com.sleepflow.features.sleep.TimerConfigScreen
 
@@ -66,6 +67,7 @@ fun SleepFlowNavHost(container: AppContainer) {
         composable(SleepFlowRoutes.AUTH_SIGN_UP) {
             AuthRoute(
                 authRepository = container.authRepository,
+                tokenStore = container.tokenStore,
                 initialSignUpMode = true,
                 onBackClick = { navController.popBackStack() },
                 onAuthenticated = { onboardingCompleted ->
@@ -84,6 +86,7 @@ fun SleepFlowNavHost(container: AppContainer) {
         composable(SleepFlowRoutes.AUTH_SIGN_IN) {
             AuthRoute(
                 authRepository = container.authRepository,
+                tokenStore = container.tokenStore,
                 initialSignUpMode = false,
                 onBackClick = { navController.popBackStack() },
                 onAuthenticated = { onboardingCompleted ->
@@ -133,8 +136,19 @@ fun SleepFlowNavHost(container: AppContainer) {
             HomeRoute(
                 profileRepository = container.profileRepository,
                 refreshKey = homeRefreshKey,
+                onStartNightClick = { navController.navigate(SleepFlowRoutes.SESSION_PLAYER) },
                 onEditInterestsClick = { navController.navigate(SleepFlowRoutes.INTERESTS_EDIT) },
                 onSettingsClick = { navController.navigate(SleepFlowRoutes.SETTINGS) },
+            )
+        }
+
+        composable(SleepFlowRoutes.SESSION_PLAYER) {
+            SessionPlayerRoute(
+                profileRepository = container.profileRepository,
+                contentRepository = container.contentRepository,
+                recommendationRepository = container.recommendationRepository,
+                narrationEngineFactory = { container.createNarrationEngine() },
+                onExitToHome = { navController.popBackStack() },
             )
         }
 
