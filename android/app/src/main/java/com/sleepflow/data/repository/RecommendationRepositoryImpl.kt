@@ -2,6 +2,7 @@ package com.sleepflow.data.repository
 
 import com.sleepflow.core.common.AppResult
 import com.sleepflow.core.network.ApiErrorParser
+import com.sleepflow.data.local.OfflineCacheStore
 import com.sleepflow.data.remote.SleepFlowApi
 import com.sleepflow.data.remote.dto.FeedbackCreateRequestDto
 import com.sleepflow.data.remote.dto.RecommendationRequestDto
@@ -11,11 +12,13 @@ import com.sleepflow.domain.model.RecommendedStory
 import com.sleepflow.domain.model.SessionStage
 import com.sleepflow.domain.repository.AuthRepository
 import com.sleepflow.domain.repository.RecommendationRepository
+import java.io.IOException
 import retrofit2.HttpException
 
 class RecommendationRepositoryImpl(
     private val api: SleepFlowApi,
     private val authRepository: AuthRepository,
+    private val offlineCacheStore: OfflineCacheStore? = null,
 ) : RecommendationRepository {
 
     override suspend fun getQueue(
@@ -23,28 +26,54 @@ class RecommendationRepositoryImpl(
         contentMode: ContentMode?,
         limit: Int,
         excludeContentIds: List<String>,
-    ): AppResult<List<RecommendedStory>> = withSingleRefresh {
-        api.getRecommendations(
-            RecommendationRequestDto(
-                sessionStage = sessionStage.key,
-                contentMode = contentMode?.key,
-                limit = limit,
-                excludeContentIds = excludeContentIds,
-                includeChunks = true,
-            ),
-        ).items.map { it.toDomain() }
+    ): AppResult<List<RecommendedStory>> {
+        val result = withSingleRefresh {
+            api.getRecommendations(
+                RecommendationRequestDto(
+                    sessionStage = sessionStage.key,
+                    contentMode = contentMode?.key,
+                    limit = limit,
+                    excludeContentIds = excludeContentIds,
+                    includeChunks = true,
+                ),
+            ).items.map { it.toDomain() }.also { items ->
+                if (items.isNotEmpty()) {
+                    val existing = offlineCacheStore?.loadRecommendedQueue().orEmpty()
+                    val merged = (items + existing).distinctBy { it.content.contentId }
+                    offlineCacheStore?.saveRecommendedQueue(merged)
+                }
+            }
+        }
+        if (result is AppResult.Error && result.cause is IOException) {
+            val cached = offlineCacheStore?.loadRecommendedQueue().orEmpty()
+                .filterNot { it.content.contentId in excludeContentIds }
+            if (cached.isNotEmpty()) return AppResult.Success(cached.take(limit))
+        }
+        return result
     }
 
     override suspend fun getNext(
         sessionStage: SessionStage,
         contentMode: ContentMode?,
         excludeContentIds: List<String>,
-    ): AppResult<RecommendedStory> = withSingleRefresh {
-        api.getNextRecommendation(
-            sessionStage = sessionStage.key,
-            contentMode = contentMode?.key,
-            excludeContentIds = excludeContentIds,
-        ).toDomain()
+    ): AppResult<RecommendedStory> {
+        val result = withSingleRefresh {
+            api.getNextRecommendation(
+                sessionStage = sessionStage.key,
+                contentMode = contentMode?.key,
+                excludeContentIds = excludeContentIds,
+            ).toDomain().also { story ->
+                val existing = offlineCacheStore?.loadRecommendedQueue().orEmpty()
+                val merged = (listOf(story) + existing).distinctBy { it.content.contentId }
+                offlineCacheStore?.saveRecommendedQueue(merged)
+            }
+        }
+        if (result is AppResult.Error && result.cause is IOException) {
+            val cached = offlineCacheStore?.loadRecommendedQueue().orEmpty()
+                .firstOrNull { it.content.contentId !in excludeContentIds }
+            if (cached != null) return AppResult.Success(cached)
+        }
+        return result
     }
 
     override suspend fun submitFeedback(

@@ -2,7 +2,9 @@ package com.sleepflow.core.common
 
 import android.content.Context
 import com.sleepflow.core.network.ApiClientFactory
+import com.sleepflow.data.local.DataStoreOfflineCacheStore
 import com.sleepflow.data.local.DataStoreTokenStore
+import com.sleepflow.data.local.OfflineCacheStore
 import com.sleepflow.data.local.TokenStore
 import com.sleepflow.data.repository.AuthRepositoryImpl
 import com.sleepflow.data.repository.AutomationRepositoryImpl
@@ -35,12 +37,18 @@ import com.sleepflow.features.voice.VoiceInputEngine
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
     val tokenStore: TokenStore = DataStoreTokenStore(appContext)
+    val offlineCacheStore: OfflineCacheStore = DataStoreOfflineCacheStore(appContext)
     private val api = ApiClientFactory.create(tokenStore)
-    val authRepository: AuthRepository = AuthRepositoryImpl(api = api, tokenStore = tokenStore)
+    val authRepository: AuthRepository = AuthRepositoryImpl(
+        api = api,
+        tokenStore = tokenStore,
+        offlineCacheStore = offlineCacheStore,
+    )
     val profileRepository: ProfileRepository = ProfileRepositoryImpl(
         api = api,
         authRepository = authRepository,
         tokenStore = tokenStore,
+        offlineCacheStore = offlineCacheStore,
     )
     val contentRepository: ContentRepository = ContentRepositoryImpl(
         api = api,
@@ -49,6 +57,7 @@ class AppContainer(context: Context) {
     val recommendationRepository: RecommendationRepository = RecommendationRepositoryImpl(
         api = api,
         authRepository = authRepository,
+        offlineCacheStore = offlineCacheStore,
     )
     val voiceRepository: VoiceRepository = VoiceRepositoryImpl(
         api = api,

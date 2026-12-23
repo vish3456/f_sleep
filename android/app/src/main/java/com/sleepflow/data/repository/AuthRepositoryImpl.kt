@@ -2,6 +2,7 @@ package com.sleepflow.data.repository
 
 import com.sleepflow.core.common.AppResult
 import com.sleepflow.core.network.ApiErrorParser
+import com.sleepflow.data.local.OfflineCacheStore
 import com.sleepflow.data.local.TokenStore
 import com.sleepflow.data.remote.SleepFlowApi
 import com.sleepflow.data.remote.dto.LoginRequestDto
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 class AuthRepositoryImpl(
     private val api: SleepFlowApi,
     private val tokenStore: TokenStore,
+    private val offlineCacheStore: OfflineCacheStore? = null,
 ) : AuthRepository {
 
     override val cachedEmail: Flow<String?> = tokenStore.cachedEmailFlow
@@ -69,5 +71,6 @@ class AuthRepositoryImpl(
 
     override suspend fun logout() {
         tokenStore.clear()
+        offlineCacheStore?.clear()
     }
 }

@@ -49,6 +49,12 @@ class Settings(BaseSettings):
     spotify_client_id: str = ""
     spotify_client_secret: str = ""
 
+    # Production hardening: per-client sliding-window rate limiting (Phase 8).
+    rate_limit_enabled: bool = True
+    rate_limit_per_minute: int = 120
+    rate_limit_auth_per_minute: int = 20
+    rate_limit_ai_per_minute: int = 30
+
     model_config = SettingsConfigDict(
         env_file=BACKEND_ENV_FILE,
         env_file_encoding="utf-8",

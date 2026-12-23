@@ -3,11 +3,13 @@ from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
+from app.core.rate_limit import classify_rate_limit_bucket, rate_limiter
 from app.database.connection import DatabaseConnectionManager, db_manager
 from app.database.dependencies import get_db_manager
 from app.schemas.common import HealthResponse, ReadinessResponse
@@ -38,6 +40,55 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID"],
 )
+
+
+@app.middleware("http")
+async def security_and_rate_limit_middleware(request: Request, call_next) -> Response:
+    # Inner middleware: request_id_middleware (registered below) runs outermost so
+    # request.state.request_id is always populated before any 429 response.
+    rl_headers: dict[str, str] = {}
+    if settings.rate_limit_enabled:
+        bucket = classify_rate_limit_bucket(request.url.path)
+        if bucket is not None:
+            bucket_name, limit = bucket
+            client_host = request.client.host if request.client else "unknown"
+            allowed, remaining, retry_after = rate_limiter.check(
+                f"{bucket_name}:{client_host}", limit=limit, window_seconds=60
+            )
+            rl_headers = {
+                "X-RateLimit-Limit": str(limit),
+                "X-RateLimit-Remaining": str(remaining),
+            }
+            if not allowed:
+                request_id = getattr(request.state, "request_id", None)
+                response = JSONResponse(
+                    status_code=429,
+                    content={
+                        "error": {
+                            "code": "rate_limit_exceeded",
+                            "message": "Too many requests. Please slow down and try again shortly.",
+                            "details": {"retry_after_seconds": retry_after},
+                            "request_id": request_id,
+                        }
+                    },
+                    headers={**rl_headers, "Retry-After": str(retry_after)},
+                )
+                response.headers["X-Content-Type-Options"] = "nosniff"
+                response.headers["X-Frame-Options"] = "DENY"
+                response.headers["Referrer-Policy"] = "no-referrer"
+                if request.url.path.startswith(settings.api_v1_prefix):
+                    response.headers["Cache-Control"] = "no-store"
+                return response
+
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if request.url.path.startswith(settings.api_v1_prefix):
+        response.headers["Cache-Control"] = "no-store"
+    for k, v in rl_headers.items():
+        response.headers[k] = v
+    return response
 
 
 @app.middleware("http")

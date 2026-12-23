@@ -102,5 +102,12 @@
 - [x] Added Android **Exhausted Mode** toggle card on `HomeScreen` and dedicated **Exhausted Mode** screen (`ExhaustedModeScreen`, **17th screen**) with auto-run on toggle ON, `#1 Pick` match card, auto-launch handoff to YouTube, **Pick another**, and **SleepFlow audio** fallback.
 - [x] Backend `pytest -v`: **63/63 passed** (19.76s); Android `gradlew.bat testDebugUnitTest assembleDebug`: **39/39 passed** (14 suites, 0 failures) & `BUILD SUCCESSFUL`.
 
-## Next Milestone (Universal Spec Phase 8 — Production Readiness)
-1. Offline Room caching, rate limiting, interruption/recovery hardening, and deployment runbooks.
+## Universal Spec Phase 8 Checklist (Testing & Production Readiness)
+- [x] Added per-client sliding-window rate limiter (`backend/app/core/rate_limit.py`: `auth` 20/min, `ai` 30/min, `api` 120/min; `/health`, `/health/ready`, `/docs`, `/openapi.json` exempt) and defensive security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` on `/api/v1/*`) in [main.py](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/backend/app/main.py).
+- [x] Added `backend/tests/conftest.py` autouse rate-limiter reset fixture and [test_production_hardening.py](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/backend/tests/test_production_hardening.py) (security headers, 429 enforcement, `Retry-After`, `X-Request-ID`, secret hygiene).
+- [x] Added Android `DataStoreOfflineCacheStore` ([OfflineCacheStore.kt](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/android/app/src/main/java/com/sleepflow/data/local/OfflineCacheStore.kt)) wired into `ProfileRepositoryImpl`, `RecommendationRepositoryImpl`, and `AuthRepositoryImpl` (falls back strictly on `IOException`, clears on `logout()`/`deleteAccount()`), plus [OfflineCacheResilienceTest.kt](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/android/app/src/test/java/com/sleepflow/data/repository/OfflineCacheResilienceTest.kt) (tested via real Retrofit + OkHttp interceptor).
+- [x] Added Android release ProGuard rules ([proguard-rules.pro](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/android/app/proguard-rules.pro)), bumped `versionName = "1.0.0-rc1"`, and authored [deployment-runbook.md](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/docs/deployment-runbook.md).
+- [x] Backend `pytest -v`: **67/67 passed** (17.21s); Android `gradlew.bat testDebugUnitTest assembleDebug`: **41/41 passed** (15 suites, 0 failures) & `BUILD SUCCESSFUL`.
+
+## Status
+All planned Universal SleepFlow phases (Sprints 1–6 + Universal Phases 3–6 & 8) are complete and verified. Next optional steps: live MongoDB Atlas `init_schema.py` bootstrap, live `YOUTUBE_API_KEY` / OAuth keys in `backend/.env`, commit/push Phase 8, and Android release signing.

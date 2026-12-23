@@ -26,6 +26,7 @@ sleepflow-starter-kit/
 │   ├── api-contract.md
 │   ├── android-module-plan.md
 │   ├── screen-architecture.md
+│   ├── deployment-runbook.md
 │   ├── sprint-1-plan.md
 │   ├── sprint-progress.md
 │   └── technical-decisions.md
@@ -85,7 +86,7 @@ Copy `backend/.env.example` to `backend/.env`. Never commit `.env` or secrets. K
 - **Universal Phase 4 — User Interest Intelligence & Semantic Retrieval:** Complete (17-collection schema with `user_content_signals` & `user_interest_profiles`, 768-dim bilingual `EmbeddingProvider`, `/api/v1/intelligence/*`, semantic + avoided-penalty recommendation scoring, temporal-split offline evaluator, Android **AI Interest Profile** screen).
 - **Universal Phase 5 — Universal Provider Integrations:** Complete (19-collection schema with `connected_accounts` & `provider_capabilities`, `ContentProvider` registry, Fernet-encrypted OAuth tokens + signed JWT `state` callbacks, zero-OAuth SSRF/XXE-safe **RSS & Podcasts** adapter, capability-honest **YouTube** & **Spotify** adapters, `/api/v1/integrations/*`, Android **Connected Apps** screen — 16 screens total).
 - **Universal Phase 6 — Exhausted Mode & Universal Automation Engine:** Complete (21-collection schema with `automation_preferences` & `automation_events`, official YouTube Data API v3 search via optional `YOUTUBE_API_KEY` or OAuth token, transparent bedtime ranking + Shorts filter + avoided-topic penalty, saved-library & smart-search fallback, `/api/v1/automation/*`, Home toggle & Android **Exhausted Mode** screen — 17 screens total).
-- **Next — Universal Phase 8:** Production hardening (offline Room caching, rate limiting, interruption/recovery & deployment runbooks).
+- **Universal Phase 8 — Testing & Production Readiness:** Complete (sliding-window rate limiting + security headers, Android `DataStoreOfflineCacheStore` for offline profile & story continuity, ProGuard release rules, hardening test suites, and [deployment-runbook.md](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/docs/deployment-runbook.md)).
 
 ## Product Guardrails
 - Inactivity is **not** proof of sleep.
