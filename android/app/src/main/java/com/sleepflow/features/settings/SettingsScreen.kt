@@ -48,6 +48,8 @@ fun SettingsRoute(
     profileRepository: ProfileRepository,
     onBackClick: () -> Unit,
     onEditInterestsClick: () -> Unit,
+    onInspectIntelligenceClick: () -> Unit = {},
+    onConnectedAppsClick: () -> Unit = {},
     onSignedOut: () -> Unit,
 ) {
     val viewModel: SettingsViewModel = viewModel(
@@ -63,6 +65,8 @@ fun SettingsRoute(
         uiState = uiState,
         onBackClick = onBackClick,
         onEditInterestsClick = onEditInterestsClick,
+        onInspectIntelligenceClick = onInspectIntelligenceClick,
+        onConnectedAppsClick = onConnectedAppsClick,
         onSelectLanguage = viewModel::selectLanguage,
         onSelectStyle = viewModel::selectStyle,
         onSetSpeed = viewModel::setSpeed,
@@ -79,6 +83,8 @@ fun SettingsScreen(
     uiState: SettingsUiState,
     onBackClick: () -> Unit,
     onEditInterestsClick: () -> Unit,
+    onInspectIntelligenceClick: () -> Unit = {},
+    onConnectedAppsClick: () -> Unit = {},
     onSelectLanguage: (String) -> Unit,
     onSelectStyle: (NarrationStyle) -> Unit,
     onSetSpeed: (Float) -> Unit,
@@ -121,6 +127,18 @@ fun SettingsScreen(
                     SleepFlowSecondaryButton(
                         text = "Edit interests",
                         onClick = onEditInterestsClick,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(SleepFlowSpacing.xs))
+                    SleepFlowSecondaryButton(
+                        text = "Inspect AI interest profile",
+                        onClick = onInspectIntelligenceClick,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(SleepFlowSpacing.xs))
+                    SleepFlowSecondaryButton(
+                        text = "Connected apps",
+                        onClick = onConnectedAppsClick,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }

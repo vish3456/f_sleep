@@ -40,6 +40,15 @@ class Settings(BaseSettings):
     ai_max_retries: int = 2
     gemini_api_key: str = ""
 
+    # Universal provider integrations (backend-only secrets; never expose to Android).
+    token_encryption_key: str = ""
+    oauth_redirect_base_url: str = "http://127.0.0.1:8000"
+    youtube_client_id: str = ""
+    youtube_client_secret: str = ""
+    youtube_api_key: str = ""
+    spotify_client_id: str = ""
+    spotify_client_secret: str = ""
+
     model_config = SettingsConfigDict(
         env_file=BACKEND_ENV_FILE,
         env_file_encoding="utf-8",
@@ -63,6 +72,18 @@ class Settings(BaseSettings):
         if self.ai_provider.lower() == "gemini":
             return bool(self.gemini_api_key.strip())
         return False
+
+    @property
+    def is_youtube_configured(self) -> bool:
+        return bool(self.youtube_client_id.strip() and self.youtube_client_secret.strip())
+
+    @property
+    def is_youtube_search_configured(self) -> bool:
+        return bool(self.youtube_api_key.strip())
+
+    @property
+    def is_spotify_configured(self) -> bool:
+        return bool(self.spotify_client_id.strip() and self.spotify_client_secret.strip())
 
 
 settings = Settings()

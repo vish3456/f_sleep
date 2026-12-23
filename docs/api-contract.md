@@ -98,13 +98,25 @@ All `/api/v1/content*` routes require `Authorization: Bearer <access-jwt>`.
 
 ---
 
-## Recommendations & Feedback (`/api/v1/recommendations`, `/api/v1/feedback`) — Implemented (Sprint 4)
+## Intelligence & Semantic Profiling (`/api/v1/intelligence`) — Implemented (Universal Phase 4)
+
+| Method | Path | Summary |
+|---|---|---|
+| `POST` | `/api/v1/intelligence/analyze` | Classifies content category, topics, EN/HI language, bedtime suitability, and verifies 768-dim embedding. |
+| `GET` | `/api/v1/intelligence/interests` | Returns user's provenance-tracked profile partitioned into `long_term`, `emerging`, `avoided` + recent signals (auto-hydrates from onboarding). |
+| `PATCH` | `/api/v1/intelligence/interests/{topic}` | Lets user manually adjust score, horizon, or mark/unmark a topic as avoided at bedtime (`confidence = 1.0`, `source = "manual_edit"`). |
+| `POST` | `/api/v1/intelligence/feedback` | Records an authorized signal in `user_content_signals` and evolves `user_interest_profiles` (`emerging` → `long_term` after 3 signals). |
+| `DELETE` | `/api/v1/intelligence/interests` | Resets all inferred interest profiles and signals for the authenticated user. |
+
+---
+
+## Recommendations & Feedback (`/api/v1/recommendations`, `/api/v1/feedback`) — Implemented (Sprint 4 + Phase 4)
 
 All endpoints require `Authorization: Bearer <access-jwt>`.
 
 | Method | Path | Summary |
 |---|---|---|
-| `POST` | `/api/v1/recommendations` | Returns a deterministic weighted-scoring queue (`0.35*interest + 0.20*duration + 0.20*feedback + 0.15*novelty + 0.10*stage_style`) across `hybrid`, `curated`, or `ai_generated` modes with transparent `breakdown` and `reason`. Auto-seeds verified public-domain catalogue when needed. |
+| `GET` / `POST` | `/api/v1/recommendations` | Returns a normalized weighted-scoring queue (`0.28*interest + 0.15*semantic + 0.17*duration + 0.18*feedback + 0.12*novelty + 0.10*stage_style - avoided_penalty`) with cached 768-dim embeddings, `breakdown`, and `reason`. |
 | `GET` | `/api/v1/recommendations/next` | Returns the top recommended item (respecting `exclude_content_ids`) with ordered chunks ready for narration. |
 | `POST` | `/api/v1/feedback` | Records `like`, `dislike`, `skip`, or `rating` (1–5) (`201 Created`) and evolves `user_interests.preference_score`. |
 | `GET` | `/api/v1/feedback` | Lists authenticated user's feedback history (newest first). |
@@ -148,6 +160,37 @@ All voice endpoints require `Authorization: Bearer <access-jwt>` and store **onl
 | `PATCH` | `/api/v1/sessions/{session_id}` | Update configured timer, stage, or active state. |
 | `POST` | `/api/v1/sessions/{session_id}/complete` | Mark session completed/stopped with UTC `ended_at`. |
 | `POST` | `/api/v1/sessions/{session_id}/events` | Record playback/interaction event. |
+
+## Universal Provider Integration Endpoints (`/api/v1/integrations`) — Implemented (Universal Phase 5)
+
+All routes except the signed-`state` OAuth2 callback require `Authorization: Bearer <access-jwt>`. Encrypted OAuth tokens (`encrypted_access_token`, `encrypted_refresh_token`) are **never** serialized in any API response.
+
+| Method | Path | Summary |
+|---|---|---|
+| `GET` | `/api/v1/integrations` | Lists all registered providers (`sleepflow`, `rss_podcast`, `youtube`, `spotify`) with capabilities, honest limitations, `is_configured`, and user connection status. |
+| `GET` | `/api/v1/integrations/{provider}` | Returns single provider status merged with the authenticated user's connection metadata. |
+| `GET` | `/api/v1/integrations/{provider}/capabilities` | Returns capability registry entry, OAuth scopes, playback mode, and limitations (`404` on unknown provider). |
+| `POST` | `/api/v1/integrations/{provider}/authorize` | For `rss_podcast`: SSRF-validates & XML-parses public RSS/Atom URL and connects immediately. For OAuth2 (`youtube`, `spotify`): returns signed `state` + `authorization_url` when configured, or `503` with setup hint when credentials are unset. |
+| `GET` | `/api/v1/integrations/{provider}/callback` | Validates short-lived signed JWT `state` bound to `(user_id, provider)`, exchanges OAuth code, and stores Fernet-encrypted tokens in `connected_accounts`. |
+| `POST` | `/api/v1/integrations/{provider}/discover` | Discovers or searches normalized items from a connected provider (e.g., RSS/Atom podcast episodes). |
+| `DELETE` | `/api/v1/integrations/{provider}` | Revokes and deletes the authenticated user's `connected_accounts` record (`422` for built-in `sleepflow`). |
+
+---
+
+## Universal Automation / Exhausted Mode Endpoints (`/api/v1/automation`) — Implemented (Universal Phase 6)
+
+All automation endpoints require `Authorization: Bearer <access-jwt>`.
+
+| Method | Path | Summary |
+|---|---|---|
+| `GET` | `/api/v1/automation/status` | Returns user's Exhausted Mode preferences, YouTube live search availability, top/avoided topics, and recent automation events. |
+| `PATCH` | `/api/v1/automation/preferences` | Updates `exhausted_mode_enabled`, `automation_mode` (`smart_hybrid`/`automatic`/`assisted`), `preferred_provider`, `auto_handoff_youtube`, `max_video_duration_minutes`, and `allow_native_fallback`. |
+| `POST` | `/api/v1/automation/plan` | Builds user interest context, generates a calm YouTube search query, ranks live API + saved YouTube candidates (or graceful smart-search fallback), and returns `#1` pick + alternatives without launching. |
+| `POST` | `/api/v1/automation/execute` | Executes Exhausted Mode auto-pick, records `automation_events` + `automation_pick` signal, returns `should_auto_open_handoff` (`true` for `smart_hybrid`/`automatic`, `false` until confirmed for `assisted`), and YouTube ToS disclosure. |
+| `POST` | `/api/v1/automation/stop` | Turns `exhausted_mode_enabled` off and logs a `stopped` event. |
+| `GET` | `/api/v1/automation/events` | Lists authenticated user's recent automation events (newest first, owner-isolated). |
+
+---
 
 ## Shared Enums
 - **`ContentCategory` (11):** `science_and_technology`, `history`, `mystery`, `space_and_astronomy`, `psychology`, `philosophy`, `mythology`, `fiction_and_storytelling`, `general_knowledge`, `nature_and_wildlife`, `educational_podcasts`

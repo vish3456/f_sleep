@@ -3,16 +3,31 @@ package com.sleepflow.data.remote
 import com.sleepflow.data.remote.dto.AccountDeletionResponseDto
 import com.sleepflow.data.remote.dto.AuthTokenResponseDto
 import com.sleepflow.data.remote.dto.AuthUserDto
+import com.sleepflow.data.remote.dto.AutomationExecuteRequestDto
+import com.sleepflow.data.remote.dto.AutomationExecuteResponseDto
+import com.sleepflow.data.remote.dto.AutomationPreferencesDto
+import com.sleepflow.data.remote.dto.AutomationPreferencesUpdateRequestDto
+import com.sleepflow.data.remote.dto.AutomationStatusResponseDto
+import com.sleepflow.data.remote.dto.AutomationStopResponseDto
 import com.sleepflow.data.remote.dto.ContentGenerateRequestDto
 import com.sleepflow.data.remote.dto.ContentGenerateResponseDto
 import com.sleepflow.data.remote.dto.ContentListResponseDto
 import com.sleepflow.data.remote.dto.FeedbackCreateRequestDto
 import com.sleepflow.data.remote.dto.FeedbackResponseDto
+import com.sleepflow.data.remote.dto.InterestProfileItemDto
+import com.sleepflow.data.remote.dto.InterestProfilePatchRequestDto
+import com.sleepflow.data.remote.dto.InterestProfileResetResponseDto
 import com.sleepflow.data.remote.dto.InterestUpdateRequestDto
 import com.sleepflow.data.remote.dto.InterestUpdateResponseDto
 import com.sleepflow.data.remote.dto.LoginRequestDto
 import com.sleepflow.data.remote.dto.ProfileResponseDto
 import com.sleepflow.data.remote.dto.ProfileUpdateRequestDto
+import com.sleepflow.data.remote.dto.ProviderAuthorizeRequestDto
+import com.sleepflow.data.remote.dto.ProviderAuthorizeResponseDto
+import com.sleepflow.data.remote.dto.ProviderDisconnectResponseDto
+import com.sleepflow.data.remote.dto.ProviderDiscoverRequestDto
+import com.sleepflow.data.remote.dto.ProviderDiscoverResponseDto
+import com.sleepflow.data.remote.dto.ProviderListResponseDto
 import com.sleepflow.data.remote.dto.RecommendationQueueResponseDto
 import com.sleepflow.data.remote.dto.RecommendationRequestDto
 import com.sleepflow.data.remote.dto.RecommendedItemDto
@@ -30,6 +45,7 @@ import com.sleepflow.data.remote.dto.SessionEventCreateRequestDto
 import com.sleepflow.data.remote.dto.SessionListResponseDto
 import com.sleepflow.data.remote.dto.SessionUpdateRequestDto
 import com.sleepflow.data.remote.dto.SharedContentCreateRequestDto
+import com.sleepflow.data.remote.dto.UserInterestProfileResponseDto
 import com.sleepflow.data.remote.dto.VoiceCommandRequestDto
 import com.sleepflow.data.remote.dto.VoiceCommandResponseDto
 import retrofit2.http.Body
@@ -146,4 +162,52 @@ interface SleepFlowApi {
     suspend fun deleteSavedContent(
         @Path("savedId") savedId: String,
     ): SavedContentDeleteResponseDto
+
+    @GET("intelligence/interests")
+    suspend fun getIntelligenceInterests(): UserInterestProfileResponseDto
+
+    @PATCH("intelligence/interests/{topic}")
+    suspend fun patchIntelligenceInterest(
+        @Path("topic") topic: String,
+        @Body request: InterestProfilePatchRequestDto,
+    ): InterestProfileItemDto
+
+    @DELETE("intelligence/interests")
+    suspend fun resetIntelligenceInterests(): InterestProfileResetResponseDto
+
+    @GET("integrations")
+    suspend fun listIntegrations(): ProviderListResponseDto
+
+    @POST("integrations/{provider}/authorize")
+    suspend fun authorizeProvider(
+        @Path("provider") provider: String,
+        @Body request: ProviderAuthorizeRequestDto,
+    ): ProviderAuthorizeResponseDto
+
+    @POST("integrations/{provider}/discover")
+    suspend fun discoverProviderContent(
+        @Path("provider") provider: String,
+        @Body request: ProviderDiscoverRequestDto,
+    ): ProviderDiscoverResponseDto
+
+    @DELETE("integrations/{provider}")
+    suspend fun disconnectProvider(
+        @Path("provider") provider: String,
+    ): ProviderDisconnectResponseDto
+
+    @GET("automation/status")
+    suspend fun getAutomationStatus(): AutomationStatusResponseDto
+
+    @PATCH("automation/preferences")
+    suspend fun updateAutomationPreferences(
+        @Body request: AutomationPreferencesUpdateRequestDto,
+    ): AutomationPreferencesDto
+
+    @POST("automation/execute")
+    suspend fun executeAutomation(
+        @Body request: AutomationExecuteRequestDto,
+    ): AutomationExecuteResponseDto
+
+    @POST("automation/stop")
+    suspend fun stopAutomation(): AutomationStopResponseDto
 }

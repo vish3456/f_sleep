@@ -6,6 +6,10 @@ from fastapi import Depends
 from app.core.exceptions import NotFoundError
 from app.repositories.content_repository import ContentRepository, get_content_repository
 from app.repositories.feedback_repository import FeedbackRepository, get_feedback_repository
+from app.repositories.intelligence_repository import (
+    IntelligenceRepository,
+    get_intelligence_repository,
+)
 from app.repositories.user_repository import UserRepository, get_user_repository
 from app.schemas.common import ContentMode, SessionStage
 from app.schemas.content import ContentChunkResponse, ContentGenerateRequest
@@ -21,13 +25,20 @@ from app.services.generation.generation_service import (
     _to_item_response,
     get_generation_service,
 )
+from app.services.intelligence.embeddings import (
+    EmbeddingProvider,
+    cosine_similarity,
+    get_embedding_provider,
+)
 
-# Deterministic weighted scoring constants (transparent baseline before embeddings).
-_W_INTEREST = 0.35
-_W_DURATION = 0.20
-_W_FEEDBACK = 0.20
-_W_NOVELTY = 0.15
+# Normalized weighted scoring constants combining metadata + semantic retrieval.
+_W_INTEREST = 0.28
+_W_SEMANTIC = 0.15
+_W_DURATION = 0.17
+_W_FEEDBACK = 0.18
+_W_NOVELTY = 0.12
 _W_STAGE_STYLE = 0.10
+_AVOIDED_PENALTY = 0.65
 
 
 def _target_seconds_for_stage(stage: SessionStage, configured_minutes: int) -> int:
@@ -62,11 +73,14 @@ def score_candidate(
     preferred_intensity: str,
     session_stage: SessionStage,
     target_duration_seconds: int,
+    semantic_similarity: float = 0.0,
+    avoided_topics: set[str] | None = None,
 ) -> tuple[ScoreBreakdown, str]:
     category = item_doc.get("category", "")
     item_id = item_doc["_id"]
 
     interest_sim = float(interest_scores.get(category, 0.25))
+    semantic_sim = round(max(0.0, min(1.0, float(semantic_similarity))), 4)
     duration_fit = _duration_fit_score(item_doc.get("duration_seconds"), target_duration_seconds)
 
     fb_entries = item_feedback.get(item_id, [])
@@ -104,14 +118,23 @@ def score_candidate(
     style_fit = 1.0 if item_doc.get("narration_style") == narration_style else 0.6
     stage_and_style = round((0.45 * stage_fit) + (0.35 * intensity_fit) + (0.20 * style_fit), 3)
 
-    total = round(
+    avoided_set = avoided_topics or set()
+    title_lower = str(item_doc.get("title", "")).lower()
+    is_avoided_match = (category in avoided_set) or any(
+        topic in title_lower for topic in avoided_set if topic
+    )
+    avoided_penalty = _AVOIDED_PENALTY if is_avoided_match else 0.0
+
+    raw_total = (
         (_W_INTEREST * interest_sim)
+        + (_W_SEMANTIC * semantic_sim)
         + (_W_DURATION * duration_fit)
         + (_W_FEEDBACK * feedback_score)
         + (_W_NOVELTY * novelty)
-        + (_W_STAGE_STYLE * stage_and_style),
-        4,
+        + (_W_STAGE_STYLE * stage_and_style)
+        - avoided_penalty
     )
+    total = round(max(0.0, min(1.0, raw_total)), 4)
 
     reason_parts: list[str] = []
     if category in interest_scores and interest_scores[category] >= 0.5:
@@ -121,7 +144,9 @@ def score_candidate(
     else:
         reason_parts.append(f"Calm {_format_category(category)} listening")
 
-    if session_stage in {SessionStage.WIND_DOWN, SessionStage.FINAL} and intensity == "very_low":
+    if semantic_sim >= 0.35:
+        reason_parts.append("Semantic match")
+    elif session_stage in {SessionStage.WIND_DOWN, SessionStage.FINAL} and intensity == "very_low":
         reason_parts.append("Extra calm pacing")
     elif novelty == 1.0:
         reason_parts.append("Fresh for tonight")
@@ -129,10 +154,12 @@ def score_candidate(
     return (
         ScoreBreakdown(
             interest_similarity=round(interest_sim, 3),
+            semantic_similarity=semantic_sim,
             duration_fit=duration_fit,
             feedback_score=round(feedback_score, 3),
             novelty=novelty,
             stage_and_style_fit=stage_and_style,
+            avoided_penalty=avoided_penalty,
             total_score=total,
         ),
         " · ".join(reason_parts),
@@ -165,11 +192,15 @@ class RecommendationService:
         content_repo: ContentRepository,
         feedback_repo: FeedbackRepository,
         generation_service: GenerationService,
+        intel_repo: IntelligenceRepository | None = None,
+        embedding_provider: EmbeddingProvider | None = None,
     ) -> None:
         self._user_repo = user_repo
         self._content_repo = content_repo
         self._feedback_repo = feedback_repo
         self._generation_service = generation_service
+        self._intel_repo = intel_repo
+        self._embedding_provider = embedding_provider or get_embedding_provider()
 
     async def build_queue(
         self,
@@ -232,6 +263,27 @@ class RecommendationService:
             for doc in interest_docs
         }
 
+        avoided_topics: set[str] = set()
+        query_terms: list[str] = list(interest_scores.keys())
+        if self._intel_repo is not None:
+            profile_docs = await self._intel_repo.list_profiles(user_id)
+            for pdoc in profile_docs:
+                topic_key = str(pdoc["topic"]).strip().lower()
+                if pdoc.get("is_avoided"):
+                    avoided_topics.add(topic_key)
+                    if pdoc.get("category"):
+                        avoided_topics.add(str(pdoc["category"]).strip().lower())
+                else:
+                    query_terms.append(topic_key.replace("_", " "))
+                    if pdoc.get("category") and pdoc["category"] not in interest_scores:
+                        interest_scores[str(pdoc["category"])] = float(pdoc.get("score", 0.6))
+
+        user_query_vector = (
+            await self._embedding_provider.embed_text(" ".join(query_terms))
+            if query_terms
+            else []
+        )
+
         item_feedback: dict[str, list[dict[str, Any]]] = {}
         category_scores: dict[str, list[float]] = {}
         candidate_cat_map = {doc["_id"]: doc.get("category", "") for doc in candidates}
@@ -255,6 +307,31 @@ class RecommendationService:
 
         scored: list[tuple[float, str, dict[str, Any], ScoreBreakdown, str]] = []
         for doc in candidates:
+            semantic_sim = 0.0
+            if user_query_vector:
+                cid = doc["_id"]
+                vec: list[float] | None = None
+                if self._intel_repo is not None:
+                    vec = await self._intel_repo.get_embedding(
+                        cid, self._embedding_provider.model_name
+                    )
+                if vec is None:
+                    embed_text = " ".join(
+                        p
+                        for p in (
+                            str(doc.get("title", "")),
+                            str(doc.get("description") or ""),
+                            str(doc.get("category", "")).replace("_", " "),
+                        )
+                        if p
+                    )
+                    vec = await self._embedding_provider.embed_text(embed_text)
+                    if self._intel_repo is not None:
+                        await self._intel_repo.upsert_embedding(
+                            cid, self._embedding_provider.model_name, vec
+                        )
+                semantic_sim = cosine_similarity(user_query_vector, vec)
+
             breakdown, reason = score_candidate(
                 doc,
                 interest_scores=interest_scores,
@@ -265,6 +342,8 @@ class RecommendationService:
                 preferred_intensity=preferred_intensity,
                 session_stage=payload.session_stage,
                 target_duration_seconds=target_seconds,
+                semantic_similarity=semantic_sim,
+                avoided_topics=avoided_topics,
             )
             scored.append((breakdown.total_score, doc.get("title", ""), doc, breakdown, reason))
 
@@ -326,10 +405,14 @@ def get_recommendation_service(
     content_repo: ContentRepository = Depends(get_content_repository),
     feedback_repo: FeedbackRepository = Depends(get_feedback_repository),
     generation_service: GenerationService = Depends(get_generation_service),
+    intel_repo: IntelligenceRepository = Depends(get_intelligence_repository),
+    embedding_provider: EmbeddingProvider = Depends(get_embedding_provider),
 ) -> RecommendationService:
     return RecommendationService(
         user_repo=user_repo,
         content_repo=content_repo,
         feedback_repo=feedback_repo,
         generation_service=generation_service,
+        intel_repo=intel_repo,
+        embedding_provider=embedding_provider,
     )

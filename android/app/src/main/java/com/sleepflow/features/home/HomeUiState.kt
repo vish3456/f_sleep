@@ -10,6 +10,7 @@ data class HomeUiState(
     val narrationStyle: NarrationStyle = NarrationStyle.CALM,
     val narrationSpeed: Float = 1.0f,
     val interestCount: Int = 0,
+    val exhaustedModeEnabled: Boolean = false,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,
 ) {

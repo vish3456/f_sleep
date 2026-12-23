@@ -3,6 +3,11 @@ package com.sleepflow.fakes
 import com.sleepflow.core.common.AppResult
 import com.sleepflow.domain.model.AuthSession
 import com.sleepflow.domain.model.AuthUser
+import com.sleepflow.domain.model.AutomationCandidate
+import com.sleepflow.domain.model.AutomationExecutionResult
+import com.sleepflow.domain.model.AutomationMode
+import com.sleepflow.domain.model.AutomationPreferences
+import com.sleepflow.domain.model.AutomationStatus
 import com.sleepflow.domain.model.ContentChunk
 import com.sleepflow.domain.model.ContentItem
 import com.sleepflow.domain.model.ContentMode
@@ -10,14 +15,23 @@ import com.sleepflow.domain.model.FeedbackType
 import com.sleepflow.domain.model.GeneratedStoryResult
 import com.sleepflow.domain.model.NarrationStyle
 import com.sleepflow.domain.model.ProfileUpdate
+import com.sleepflow.domain.model.IncomingSharePayload
+import com.sleepflow.domain.model.InterestProfileItem
+import com.sleepflow.domain.model.ProviderAuthorizeResult
+import com.sleepflow.domain.model.ProviderDiscoveredItem
+import com.sleepflow.domain.model.ProviderIntegration
 import com.sleepflow.domain.model.RecommendedStory
 import com.sleepflow.domain.model.SavedContentItem
 import com.sleepflow.domain.model.SessionStage
 import com.sleepflow.domain.model.SleepSessionSummary
+import com.sleepflow.domain.model.UserInterestIntelligence
 import com.sleepflow.domain.model.UserProfile
 import com.sleepflow.domain.model.VoiceCommandResult
 import com.sleepflow.domain.repository.AuthRepository
+import com.sleepflow.domain.repository.AutomationRepository
 import com.sleepflow.domain.repository.ContentRepository
+import com.sleepflow.domain.repository.IntegrationRepository
+import com.sleepflow.domain.repository.IntelligenceRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import com.sleepflow.domain.repository.RecommendationRepository
 import com.sleepflow.domain.repository.SavedContentRepository
@@ -503,5 +517,254 @@ class FakeSavedContentRepository(
         nextError?.let { return AppResult.Error(it) }
         items.removeAll { it.savedId == savedId }
         return AppResult.Success(Unit)
+    }
+}
+
+class FakeIntelligenceRepository(
+    var longTerm: MutableList<InterestProfileItem> = mutableListOf(
+        InterestProfileItem(
+            topic = "space_and_astronomy",
+            category = "space_and_astronomy",
+            score = 0.85f,
+            confidence = 0.9f,
+            source = "onboarding",
+            horizon = "long_term",
+            isAvoided = false,
+            signalCount = 2,
+        ),
+    ),
+    var avoided: MutableList<InterestProfileItem> = mutableListOf(),
+) : IntelligenceRepository {
+    var resetCalled = false
+
+    override suspend fun getInterestProfile(): AppResult<UserInterestIntelligence> =
+        AppResult.Success(
+            UserInterestIntelligence(
+                longTerm = longTerm.toList(),
+                avoided = avoided.toList(),
+                totalTopics = longTerm.size + avoided.size,
+            ),
+        )
+
+    override suspend fun updateTopic(
+        topic: String,
+        score: Float?,
+        isAvoided: Boolean?,
+    ): AppResult<InterestProfileItem> {
+        val current = (longTerm + avoided).first { it.topic == topic }
+        val updated = current.copy(
+            score = score ?: current.score,
+            isAvoided = isAvoided ?: current.isAvoided,
+            source = "manual_edit",
+            confidence = 1.0f,
+        )
+        longTerm.removeAll { it.topic == topic }
+        avoided.removeAll { it.topic == topic }
+        if (updated.isAvoided) avoided.add(updated) else longTerm.add(updated)
+        return AppResult.Success(updated)
+    }
+
+    override suspend fun resetProfile(): AppResult<Unit> {
+        resetCalled = true
+        longTerm.clear()
+        avoided.clear()
+        return AppResult.Success(Unit)
+    }
+}
+
+class FakeIntegrationRepository(
+    var providers: MutableList<ProviderIntegration> = mutableListOf(
+        ProviderIntegration(
+            provider = "sleepflow",
+            displayName = "SleepFlow Native",
+            category = "native",
+            description = "Built-in bedtime stories",
+            authType = "none",
+            playbackMode = "native_audio",
+            isConfigured = true,
+            supportsConnect = false,
+            connectionStatus = "connected",
+        ),
+        ProviderIntegration(
+            provider = "rss_podcast",
+            displayName = "RSS & Podcasts",
+            category = "podcast",
+            description = "Public podcast feeds",
+            authType = "rss_url",
+            playbackMode = "audio_stream_or_handoff",
+            isConfigured = true,
+            supportsConnect = true,
+            connectionStatus = "not_connected",
+        ),
+        ProviderIntegration(
+            provider = "youtube",
+            displayName = "YouTube",
+            category = "video",
+            description = "Read-only metadata & handoff",
+            authType = "oauth2",
+            playbackMode = "external_handoff",
+            isConfigured = true,
+            supportsConnect = true,
+            connectionStatus = "not_connected",
+        ),
+    ),
+    var episodes: List<ProviderDiscoveredItem> = listOf(
+        ProviderDiscoveredItem(
+            provider = "rss_podcast",
+            providerContentId = "ep-1",
+            title = "Quiet Cosmos",
+            creator = "Sleepy Host",
+            audioUrl = "https://cdn.example.com/ep1.mp3",
+            playbackCapability = "native_audio",
+        ),
+    ),
+) : IntegrationRepository {
+    override suspend fun listIntegrations(): AppResult<List<ProviderIntegration>> =
+        AppResult.Success(providers.toList())
+
+    override suspend fun authorizeProvider(
+        provider: String,
+        feedUrl: String?,
+        displayLabel: String?,
+    ): AppResult<ProviderAuthorizeResult> {
+        if (provider == "rss_podcast") {
+            val idx = providers.indexOfFirst { it.provider == provider }
+            if (idx >= 0) {
+                providers[idx] = providers[idx].copy(
+                    connectionStatus = "connected",
+                    displayLabel = displayLabel ?: "Calm Feed",
+                    feedUrl = feedUrl,
+                )
+            }
+            return AppResult.Success(
+                ProviderAuthorizeResult(
+                    provider = provider,
+                    status = "connected",
+                    message = "Connected feed",
+                    displayLabel = displayLabel ?: "Calm Feed",
+                    feedUrl = feedUrl,
+                    episodeCount = episodes.size,
+                ),
+            )
+        }
+        return AppResult.Success(
+            ProviderAuthorizeResult(
+                provider = provider,
+                status = "authorization_required",
+                message = "Open browser to sign in",
+                authorizationUrl = "https://accounts.google.com/o/oauth2/v2/auth?state=test",
+            ),
+        )
+    }
+
+    override suspend fun discoverContent(
+        provider: String,
+        query: String?,
+        limit: Int,
+    ): AppResult<List<ProviderDiscoveredItem>> = AppResult.Success(episodes)
+
+    override suspend fun disconnectProvider(provider: String): AppResult<String> {
+        val idx = providers.indexOfFirst { it.provider == provider }
+        if (idx >= 0) {
+            providers[idx] = providers[idx].copy(
+                connectionStatus = "not_connected",
+                displayLabel = null,
+                feedUrl = null,
+            )
+        }
+        return AppResult.Success("Disconnected $provider")
+    }
+}
+
+class FakeAutomationRepository(
+    var prefs: AutomationPreferences = AutomationPreferences(
+        exhaustedModeEnabled = false,
+        automationMode = AutomationMode.SMART_HYBRID,
+    ),
+    var liveAvailable: Boolean = true,
+) : AutomationRepository {
+    val excludedHistory = mutableListOf<List<String>>()
+    var stopCalled = false
+
+    private val firstPick = AutomationCandidate(
+        provider = "youtube",
+        contentId = "yt-1",
+        title = "Calm Astronomy Documentary",
+        creator = "Quiet Cosmos",
+        durationSeconds = 1800,
+        externalUrl = "https://www.youtube.com/watch?v=yt-1",
+        sourceOrigin = "youtube_live_api",
+        score = 0.91f,
+        matchPercent = 91,
+        reason = "Matches your interest in space & astronomy",
+    )
+
+    private val secondPick = AutomationCandidate(
+        provider = "youtube",
+        contentId = "yt-2",
+        title = "Peaceful History of Ancient Libraries",
+        creator = "Sleepy Historian",
+        durationSeconds = 2100,
+        externalUrl = "https://www.youtube.com/watch?v=yt-2",
+        sourceOrigin = "youtube_live_api",
+        score = 0.86f,
+        matchPercent = 86,
+        reason = "Matches your calm bedtime profile",
+    )
+
+    override suspend fun getStatus(): AppResult<AutomationStatus> = AppResult.Success(
+        AutomationStatus(
+            preferences = prefs,
+            youtubeLiveSearchAvailable = liveAvailable,
+            topTopics = listOf("space_and_astronomy", "history"),
+        ),
+    )
+
+    override suspend fun updatePreferences(
+        exhaustedModeEnabled: Boolean?,
+        automationMode: AutomationMode?,
+        autoHandoffYoutube: Boolean?,
+        maxVideoDurationMinutes: Int?,
+    ): AppResult<AutomationPreferences> {
+        prefs = prefs.copy(
+            exhaustedModeEnabled = exhaustedModeEnabled ?: prefs.exhaustedModeEnabled,
+            automationMode = automationMode ?: prefs.automationMode,
+            autoHandoffYoutube = autoHandoffYoutube ?: prefs.autoHandoffYoutube,
+            maxVideoDurationMinutes = maxVideoDurationMinutes ?: prefs.maxVideoDurationMinutes,
+        )
+        return AppResult.Success(prefs)
+    }
+
+    override suspend fun executeAutoPick(
+        customHint: String?,
+        selectedContentId: String?,
+        excludeContentIds: List<String>,
+        confirmHandoff: Boolean,
+    ): AppResult<AutomationExecutionResult> {
+        excludedHistory.add(excludeContentIds)
+        val pool = listOf(firstPick, secondPick).filterNot { it.contentId in excludeContentIds }
+        val chosen = pool.firstOrNull() ?: secondPick
+        val requiresConfirm = prefs.automationMode == AutomationMode.ASSISTED && !confirmHandoff
+        return AppResult.Success(
+            AutomationExecutionResult(
+                eventId = "evt-1",
+                status = if (requiresConfirm) "planned" else "handed_off",
+                automationMode = prefs.automationMode,
+                shouldAutoOpenHandoff = !requiresConfirm,
+                requiresConfirmation = requiresConfirm,
+                searchQuery = "space astronomy calm relaxing bedtime documentary",
+                selectedPick = chosen,
+                alternatives = pool.drop(1),
+                handoffUrl = chosen.externalUrl,
+                youtubeLiveSearchAvailable = liveAvailable,
+                disclosure = "YouTube opens in the YouTube app per YouTube Terms of Service.",
+            ),
+        )
+    }
+
+    override suspend fun stopExhaustedMode(): AppResult<String> {
+        stopCalled = true
+        prefs = prefs.copy(exhaustedModeEnabled = false)
+        return AppResult.Success("Exhausted mode turned off.")
     }
 }

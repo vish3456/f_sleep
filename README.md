@@ -7,7 +7,7 @@ SleepFlow is an AI-powered, Android-first bedtime companion designed to eliminat
 ## Architecture
 - **Android (`android/`)** — Native Kotlin + Jetpack Compose + Material 3 + MVVM / Clean Architecture. Owns UI, permissions, user-initiated voice capture, playback, timers, and local persistence.
 - **Backend (`backend/`)** — Python + FastAPI modular monolith (`api`, `core`, `database`, `models`, `schemas`, `repositories`, `services`). Owns FastAPI JWT authentication (Argon2id password hashing), user profiles, content intelligence, recommendations, voice command interpretation, and session orchestration.
-- **Database (`database/mongodb/`)** — **MongoDB Atlas** accessed via PyMongo `AsyncMongoClient`, with `$jsonSchema` validation, compound/unique/partial indexes, Atlas Vector Search readiness (768-dim cosine index), and strict application-layer user isolation (`UserScopedRepository`) across all 14 domain collections.
+- **Database (`database/mongodb/`)** — **MongoDB Atlas** accessed via PyMongo `AsyncMongoClient`, with `$jsonSchema` validation, compound/unique/partial indexes, Atlas Vector Search readiness (768-dim cosine index), and strict application-layer user isolation (`UserScopedRepository`) across all 21 collections (17 user-owned + 4 shared).
 - **Storage (`backend/app/services/storage/`)** — Pluggable `StorageProvider` interface (`LocalDiskStorageProvider` for dev; S3 / Cloudflare R2 adapter slot for production).
 - **AI Layer (`backend/app/services/ai/`)** — Interchangeable `AIProvider` interface so Gemini or another LLM provider can be swapped without coupling domain logic.
 
@@ -53,7 +53,7 @@ uvicorn app.main:app --reload
 
 ## MongoDB Atlas Schema Bootstrap
 1. Set `MONGODB_URI`, `MONGODB_DB_NAME=sleepflow`, and a random 32+ char `JWT_SECRET_KEY` in `backend/.env`.
-2. From `sleepflow-starter-kit/`, apply `$jsonSchema` validators and indexes for all 14 collections:
+2. From `sleepflow-starter-kit/`, apply `$jsonSchema` validators and indexes for all 21 collections:
    ```powershell
    .\backend\.venv\Scripts\python.exe .\database\mongodb\init_schema.py
    ```
@@ -81,8 +81,11 @@ Copy `backend/.env.example` to `backend/.env`. Never commit `.env` or secrets. K
 - **Sprint 4 — Recommendation Engine, Curated Content & Hindi/Voice:** Complete (16 verified public-domain curated items in EN/HI, deterministic weighted scoring, `/api/v1/recommendations*`, `/api/v1/feedback`, Hindi `hi` support, **Deep Sleep** / **Calm** acoustic TTS tuning).
 - **Sprint 5 — Voice Interaction:** Complete (user-initiated `SpeechRecognizer` tap-to-talk with `en-IN`/`en-US`/`hi-IN`, multi-hypothesis `alternatives`, hybrid English/Hinglish/Hindi rule-based + validated LLM router, `POST`/`GET /api/v1/sessions/{session_id}/commands`, quick touch commands & text fallback).
 - **Sprint 6 — Media3 Playback, Sessions & Listening History:** Complete (`PlaybackService` with `Media3 ExoPlayer` + `MediaSessionService`, 60s gradual ease-out fade, `/api/v1/sessions` CRUD + idempotency + events, **Listening History** screen).
-- **Universal Phase 3 — Share-to-SleepFlow & Saved Content Library:** Complete (`saved_content` 15-collection schema, SSRF-safe URL normalization & oEmbed/OpenGraph metadata, `/api/v1/content/shared` + `/saved`, Android `ACTION_SEND` receiver, `ShareIntakeScreen` with explicit consent toggle, `SavedLibraryScreen`, and player **Save** chip).
-- **Next — Universal Phase 4:** User Interest Intelligence (`user_content_signals`, `user_interest_profiles`) & Semantic Retrieval.
+- **Universal Phase 3 — Share-to-SleepFlow & Saved Content Library:** Complete (`saved_content`, SSRF-safe URL normalization & oEmbed/OpenGraph metadata, `/api/v1/content/shared` + `/saved`, Android `ACTION_SEND` receiver, `ShareIntakeScreen` with explicit consent toggle, `SavedLibraryScreen`, and player **Save** chip).
+- **Universal Phase 4 — User Interest Intelligence & Semantic Retrieval:** Complete (17-collection schema with `user_content_signals` & `user_interest_profiles`, 768-dim bilingual `EmbeddingProvider`, `/api/v1/intelligence/*`, semantic + avoided-penalty recommendation scoring, temporal-split offline evaluator, Android **AI Interest Profile** screen).
+- **Universal Phase 5 — Universal Provider Integrations:** Complete (19-collection schema with `connected_accounts` & `provider_capabilities`, `ContentProvider` registry, Fernet-encrypted OAuth tokens + signed JWT `state` callbacks, zero-OAuth SSRF/XXE-safe **RSS & Podcasts** adapter, capability-honest **YouTube** & **Spotify** adapters, `/api/v1/integrations/*`, Android **Connected Apps** screen — 16 screens total).
+- **Universal Phase 6 — Exhausted Mode & Universal Automation Engine:** Complete (21-collection schema with `automation_preferences` & `automation_events`, official YouTube Data API v3 search via optional `YOUTUBE_API_KEY` or OAuth token, transparent bedtime ranking + Shorts filter + avoided-topic penalty, saved-library & smart-search fallback, `/api/v1/automation/*`, Home toggle & Android **Exhausted Mode** screen — 17 screens total).
+- **Next — Universal Phase 8:** Production hardening (offline Room caching, rate limiting, interruption/recovery & deployment runbooks).
 
 ## Product Guardrails
 - Inactivity is **not** proof of sleep.

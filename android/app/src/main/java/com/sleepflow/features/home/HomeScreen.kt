@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,21 +33,25 @@ import com.sleepflow.core.design.components.SleepFlowSecondaryButton
 import com.sleepflow.core.design.theme.SleepFlowSpacing
 import com.sleepflow.core.design.theme.SleepFlowTheme
 import com.sleepflow.domain.model.AppLanguage
+import com.sleepflow.domain.repository.AutomationRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import java.util.Locale
 
 @Composable
 fun HomeRoute(
     profileRepository: ProfileRepository,
+    automationRepository: AutomationRepository? = null,
     refreshKey: Int,
     onStartNightClick: () -> Unit,
+    onToggleExhaustedAutoRun: () -> Unit = {},
+    onOpenExhaustedModeClick: () -> Unit = {},
     onEditInterestsClick: () -> Unit,
     onLibraryClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
     onSettingsClick: () -> Unit,
 ) {
     val viewModel: HomeViewModel = viewModel(
-        factory = HomeViewModel.Factory(profileRepository),
+        factory = HomeViewModel.Factory(profileRepository, automationRepository),
     )
     val uiState by viewModel.uiState.collectAsState()
 
@@ -55,6 +62,10 @@ fun HomeRoute(
     HomeScreen(
         uiState = uiState,
         onStartNightClick = onStartNightClick,
+        onToggleExhaustedMode = { enabled ->
+            viewModel.setExhaustedMode(enabled, onEnabledLaunch = onToggleExhaustedAutoRun)
+        },
+        onOpenExhaustedModeClick = onOpenExhaustedModeClick,
         onRetryClick = viewModel::refreshProfile,
         onEditInterestsClick = onEditInterestsClick,
         onLibraryClick = onLibraryClick,
@@ -67,6 +78,8 @@ fun HomeRoute(
 fun HomeScreen(
     uiState: HomeUiState,
     onStartNightClick: () -> Unit,
+    onToggleExhaustedMode: (Boolean) -> Unit = {},
+    onOpenExhaustedModeClick: () -> Unit = {},
     onRetryClick: () -> Unit,
     onEditInterestsClick: () -> Unit,
     onLibraryClick: () -> Unit = {},
@@ -79,6 +92,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = SleepFlowSpacing.lg, vertical = SleepFlowSpacing.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -109,6 +123,39 @@ fun HomeScreen(
                 onClick = onStartNightClick,
                 modifier = Modifier.fillMaxWidth(),
             )
+            Spacer(Modifier.height(SleepFlowSpacing.sm))
+
+            SleepFlowCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Exhausted mode · Auto-pick YouTube",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Turn on to auto-search YouTube for your favorite calm content.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = uiState.exhaustedModeEnabled,
+                        onCheckedChange = onToggleExhaustedMode,
+                    )
+                }
+                Spacer(Modifier.height(SleepFlowSpacing.xs))
+                TextButton(onClick = onOpenExhaustedModeClick) {
+                    Text(
+                        text = "Auto-pick on YouTube",
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+            }
             Spacer(Modifier.height(SleepFlowSpacing.sm))
 
             if (uiState.isLoading) {

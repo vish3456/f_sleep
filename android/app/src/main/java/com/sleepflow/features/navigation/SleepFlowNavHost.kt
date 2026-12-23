@@ -17,6 +17,9 @@ import com.sleepflow.domain.model.IncomingSharePayload
 import com.sleepflow.features.authentication.AuthRoute
 import com.sleepflow.features.history.HistoryRoute
 import com.sleepflow.features.home.HomeRoute
+import com.sleepflow.features.automation.ExhaustedModeRoute
+import com.sleepflow.features.integrations.ConnectedAppsRoute
+import com.sleepflow.features.intelligence.InterestIntelligenceRoute
 import com.sleepflow.features.interests.InterestsRoute
 import com.sleepflow.features.library.SavedLibraryRoute
 import com.sleepflow.features.onboarding.NarrationPreferencesScreen
@@ -166,8 +169,15 @@ fun SleepFlowNavHost(
         composable(SleepFlowRoutes.HOME) {
             HomeRoute(
                 profileRepository = container.profileRepository,
+                automationRepository = container.automationRepository,
                 refreshKey = homeRefreshKey,
                 onStartNightClick = { navController.navigate(SleepFlowRoutes.SESSION_PLAYER) },
+                onToggleExhaustedAutoRun = {
+                    navController.navigate(SleepFlowRoutes.AUTOMATION_AUTORUN)
+                },
+                onOpenExhaustedModeClick = {
+                    navController.navigate(SleepFlowRoutes.AUTOMATION)
+                },
                 onEditInterestsClick = { navController.navigate(SleepFlowRoutes.INTERESTS_EDIT) },
                 onLibraryClick = { navController.navigate(SleepFlowRoutes.LIBRARY) },
                 onHistoryClick = { navController.navigate(SleepFlowRoutes.HISTORY) },
@@ -235,6 +245,44 @@ fun SleepFlowNavHost(
             )
         }
 
+        composable(SleepFlowRoutes.INTELLIGENCE) {
+            InterestIntelligenceRoute(
+                intelligenceRepository = container.intelligenceRepository,
+                onBackClick = { navController.popBackStack() },
+            )
+        }
+
+        composable(SleepFlowRoutes.INTEGRATIONS) {
+            ConnectedAppsRoute(
+                integrationRepository = container.integrationRepository,
+                onBackClick = { navController.popBackStack() },
+            )
+        }
+
+        composable(SleepFlowRoutes.AUTOMATION) {
+            ExhaustedModeRoute(
+                automationRepository = container.automationRepository,
+                autoRunOnStart = false,
+                onBackClick = {
+                    homeRefreshKey += 1
+                    navController.popBackStack()
+                },
+                onPlayNativeFallback = { navController.navigate(SleepFlowRoutes.SESSION_PLAYER) },
+            )
+        }
+
+        composable(SleepFlowRoutes.AUTOMATION_AUTORUN) {
+            ExhaustedModeRoute(
+                automationRepository = container.automationRepository,
+                autoRunOnStart = true,
+                onBackClick = {
+                    homeRefreshKey += 1
+                    navController.popBackStack()
+                },
+                onPlayNativeFallback = { navController.navigate(SleepFlowRoutes.SESSION_PLAYER) },
+            )
+        }
+
         composable(SleepFlowRoutes.SETTINGS) {
             SettingsRoute(
                 authRepository = container.authRepository,
@@ -244,6 +292,8 @@ fun SleepFlowNavHost(
                     navController.popBackStack()
                 },
                 onEditInterestsClick = { navController.navigate(SleepFlowRoutes.INTERESTS_EDIT) },
+                onInspectIntelligenceClick = { navController.navigate(SleepFlowRoutes.INTELLIGENCE) },
+                onConnectedAppsClick = { navController.navigate(SleepFlowRoutes.INTEGRATIONS) },
                 onSignedOut = {
                     isAuthenticated = false
                     activeSharePayload = null

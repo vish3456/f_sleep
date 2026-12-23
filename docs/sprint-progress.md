@@ -77,7 +77,30 @@
 - [x] Mounted `/api/v1/content/shared`, `GET/POST /api/v1/content/saved`, `PATCH/DELETE /api/v1/content/saved/{saved_id}` (before `/{content_id}`).
 - [x] Implemented Android `ACTION_SEND` (`text/plain`) receiver (`ShareIntentParser`, `MainActivity` `singleTop` + `onNewIntent`), `ShareIntakeScreen` (topic/category confirmation + explicit recommendation consent switch), `SavedLibraryScreen` (provider badge, suitability, consent toggle, external handoff, delete), and **Save** chip in `SessionPlayerScreen`.
 
-## Next Milestone (Universal Spec Phase 4 — User Interest Intelligence & Semantic Retrieval)
-1. Add `user_content_signals` and provenance-tracked `user_interest_profiles` collections + `/api/v1/intelligence/*` (analyze, inspect, correct, reset, delete).
-2. Wire embedding generation + Atlas Vector Search / cosine similarity retrieval.
-3. Add offline recommendation evaluation harness (`Precision@K`, `Recall@K`, `NDCG@K`, diversity, novelty).
+## Universal Spec Phase 4 Checklist (User Interest Intelligence & Semantic Retrieval)
+- [x] Extended MongoDB Atlas schema to **17 collections** adding owner-scoped `user_content_signals` and `user_interest_profiles` (unique `(user_id, topic)`).
+- [x] Added interchangeable `EmbeddingProvider` + `DeterministicHashEmbeddingProvider` (768-dim L2-normalized bilingual EN/HI concept vectors matching `atlas_vector_index.json`).
+- [x] Added `/api/v1/intelligence/analyze`, `GET /interests`, `PATCH /interests/{topic}`, `POST /feedback`, and `DELETE /interests` with provenance, confidence, horizons (`long_term`/`emerging`/`session_specific`), and `is_avoided` controls.
+- [x] Upgraded `RecommendationService` with cached `content_embeddings`, cosine `semantic_similarity`, `avoided_penalty`, and `GET /api/v1/recommendations`.
+- [x] Added offline recommendation evaluation harness (`services/recommendation/evaluator.py`: `Precision@K`, `Recall@K`, `NDCG@K`, coverage, diversity, novelty, temporal split).
+- [x] Added Android **AI Interest Profile** screen (`InterestIntelligenceScreen` reachable from Settings) to inspect scores/confidence/provenance, avoid/allow topics, and reset inferred interests.
+
+## Universal Spec Phase 5 Checklist (Universal Provider Integrations)
+- [x] Added `cryptography>=43.0,<46.0` and optional integration settings (`TOKEN_ENCRYPTION_KEY`, `OAUTH_REDIRECT_BASE_URL`, `YOUTUBE_CLIENT_ID`/`SECRET`, `SPOTIFY_CLIENT_ID`/`SECRET`) to `config.py` and `.env.example`.
+- [x] Extended MongoDB Atlas schema to **19 collections** (15 user-owned + 4 shared) adding `connected_accounts` (cascade-deleted on `DELETE /api/v1/profile`) and `provider_capabilities`.
+- [x] Added Fernet token encryption & short-lived signed JWT OAuth2 `state` helpers in `backend/app/core/token_crypto.py` (never exposing provider tokens to Android).
+- [x] Built modular provider framework (`backend/app/integrations/`): `ContentProvider` ABC, `ProviderRegistry`, `SleepFlowNativeProvider`, zero-OAuth SSRF/XXE-guarded `RssPodcastProvider` (RSS 2.0 + Atom, 2 MB cap), capability-honest `YouTubeProvider` (external handoff per ToS), and `SpotifyProvider` (Premium active-device limitation disclosed).
+- [x] Mounted `/api/v1/integrations` routes (`GET ""`, `GET /{provider}`, `GET /{provider}/capabilities`, `POST /{provider}/authorize`, `GET /{provider}/callback`, `POST /{provider}/discover`, `DELETE /{provider}`).
+- [x] Added Android **Connected Applications** screen (`ConnectedAppsScreen`, **16th screen**, reachable from Settings) with capability chips, honest limitations, RSS/Podcast connect dialog + episode discovery, OAuth browser launch when configured, and disconnect.
+- [x] Backend `pytest -v`: **58/58 passed** (12.36s); Android `gradlew.bat testDebugUnitTest assembleDebug`: **37/37 passed** (13 suites, 0 failures) & `BUILD SUCCESSFUL`.
+
+## Universal Spec Phase 6 Checklist (Exhausted Mode & Universal Automation Engine)
+- [x] Added optional `YOUTUBE_API_KEY` config and official YouTube Data API v3 search (`search` + `videos` ISO-8601 duration enrichment, `parse_iso8601_duration`, `build_smart_search_url`) in [youtube/provider.py](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/backend/app/integrations/youtube/provider.py).
+- [x] Extended MongoDB Atlas schema to **21 collections** (17 user-owned + 4 shared) adding `automation_preferences` and `automation_events` (both cascade-deleted on `DELETE /api/v1/profile`).
+- [x] Built `AutomationRepository`, `AutomationService`, and `/api/v1/automation` routes (`GET /status`, `PATCH /preferences`, `POST /plan`, `POST /execute`, `POST /stop`, `GET /events`) combining interest profiles, explicit interests, saved YouTube creators/titles, language (`en`/`hi`), Shorts filtering (`< 3 min`), avoided-topic penalty, and `Smart Hybrid`/`Automatic`/`Assisted` modes.
+- [x] Added graceful zero-key fallback: ranks user's saved YouTube videos first or returns a personalized `youtube.com/results?search_query=...` smart-search handoff with honest setup guidance and ToS disclosure.
+- [x] Added Android **Exhausted Mode** toggle card on `HomeScreen` and dedicated **Exhausted Mode** screen (`ExhaustedModeScreen`, **17th screen**) with auto-run on toggle ON, `#1 Pick` match card, auto-launch handoff to YouTube, **Pick another**, and **SleepFlow audio** fallback.
+- [x] Backend `pytest -v`: **63/63 passed** (19.76s); Android `gradlew.bat testDebugUnitTest assembleDebug`: **39/39 passed** (14 suites, 0 failures) & `BUILD SUCCESSFUL`.
+
+## Next Milestone (Universal Spec Phase 8 — Production Readiness)
+1. Offline Room caching, rate limiting, interruption/recovery hardening, and deployment runbooks.

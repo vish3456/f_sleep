@@ -17,10 +17,12 @@ class RecommendationRequest(BaseModel):
 
 class ScoreBreakdown(BaseModel):
     interest_similarity: float
+    semantic_similarity: float = 0.0
     duration_fit: float
     feedback_score: float
     novelty: float
     stage_and_style_fit: float
+    avoided_penalty: float = 0.0
     total_score: float
 
 

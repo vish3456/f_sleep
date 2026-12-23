@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sleepflow.core.common.AppResult
+import com.sleepflow.domain.repository.AutomationRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.launch
 
 class HomeViewModel(
     private val profileRepository: ProfileRepository,
+    private val automationRepository: AutomationRepository? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState(isLoading = true))
@@ -46,14 +48,31 @@ class HomeViewModel(
                     current.copy(isLoading = false, errorMessage = result.message)
                 }
             }
+            automationRepository?.let { repo ->
+                val status = repo.getStatus()
+                if (status is AppResult.Success) {
+                    _uiState.update {
+                        it.copy(exhaustedModeEnabled = status.data.preferences.exhaustedModeEnabled)
+                    }
+                }
+            }
+        }
+    }
+
+    fun setExhaustedMode(enabled: Boolean, onEnabledLaunch: () -> Unit = {}) {
+        _uiState.update { it.copy(exhaustedModeEnabled = enabled) }
+        viewModelScope.launch {
+            automationRepository?.updatePreferences(exhaustedModeEnabled = enabled)
+            if (enabled) onEnabledLaunch()
         }
     }
 
     class Factory(
         private val profileRepository: ProfileRepository,
+        private val automationRepository: AutomationRepository? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
-            HomeViewModel(profileRepository) as T
+            HomeViewModel(profileRepository, automationRepository) as T
     }
 }

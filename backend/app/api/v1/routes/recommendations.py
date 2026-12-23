@@ -17,6 +17,25 @@ from app.services.recommendation.recommendation_service import (
 router = APIRouter()
 
 
+@router.get("", response_model=RecommendationQueueResponse)
+async def list_recommendations(
+    session_stage: SessionStage = Query(default=SessionStage.BEGINNING),
+    content_mode: ContentMode | None = Query(default=None),
+    limit: int = Query(default=5, ge=1, le=20),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: RecommendationService = Depends(get_recommendation_service),
+) -> RecommendationQueueResponse:
+    return await service.build_queue(
+        current_user.user_id,
+        RecommendationRequest(
+            session_stage=session_stage,
+            content_mode=content_mode,
+            limit=limit,
+            include_chunks=True,
+        ),
+    )
+
+
 @router.post("", response_model=RecommendationQueueResponse)
 async def build_recommendations(
     payload: RecommendationRequest,

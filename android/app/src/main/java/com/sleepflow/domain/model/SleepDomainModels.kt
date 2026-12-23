@@ -197,6 +197,24 @@ data class SavedContentItem(
     val createdAt: String = "",
 )
 
+data class InterestProfileItem(
+    val topic: String,
+    val category: String? = null,
+    val score: Float = 0.5f,
+    val confidence: Float = 0.5f,
+    val source: String = "onboarding",
+    val horizon: String = "long_term",
+    val isAvoided: Boolean = false,
+    val signalCount: Int = 0,
+)
+
+data class UserInterestIntelligence(
+    val longTerm: List<InterestProfileItem> = emptyList(),
+    val emerging: List<InterestProfileItem> = emptyList(),
+    val avoided: List<InterestProfileItem> = emptyList(),
+    val totalTopics: Int = 0,
+)
+
 data class RecommendedStory(
     val content: ContentItem,
     val chunks: List<ContentChunk>,
@@ -268,4 +286,135 @@ data class ProfileUpdate(
     val narrationSpeed: Float? = null,
     val preferredContentMode: ContentMode? = null,
     val preferredIntensity: ContentIntensity? = null,
+)
+
+data class ProviderIntegration(
+    val provider: String,
+    val displayName: String,
+    val category: String,
+    val description: String,
+    val authType: String,
+    val playbackMode: String,
+    val capabilities: List<String> = emptyList(),
+    val limitations: List<String> = emptyList(),
+    val isConfigured: Boolean = false,
+    val supportsConnect: Boolean = true,
+    val setupHint: String? = null,
+    val connectionStatus: String = "not_connected",
+    val displayLabel: String? = null,
+    val feedUrl: String? = null,
+    val scopes: List<String> = emptyList(),
+) {
+    val isConnected: Boolean get() = connectionStatus == "connected"
+}
+
+data class ProviderAuthorizeResult(
+    val provider: String,
+    val status: String,
+    val message: String,
+    val authorizationUrl: String? = null,
+    val displayLabel: String? = null,
+    val feedUrl: String? = null,
+    val episodeCount: Int? = null,
+)
+
+data class ProviderDiscoveredItem(
+    val provider: String,
+    val providerContentId: String,
+    val title: String,
+    val description: String? = null,
+    val contentType: String = "podcast",
+    val durationSeconds: Int? = null,
+    val creator: String? = null,
+    val externalUrl: String? = null,
+    val audioUrl: String? = null,
+    val playbackCapability: String = "external_handoff",
+)
+
+enum class AutomationMode(val wireValue: String, val displayName: String, val description: String) {
+    SMART_HYBRID(
+        "smart_hybrid",
+        "Smart Hybrid",
+        "Auto-searches and opens your best bedtime YouTube pick.",
+    ),
+    AUTOMATIC(
+        "automatic",
+        "Automatic",
+        "Immediately opens the top-ranked calm YouTube match.",
+    ),
+    ASSISTED(
+        "assisted",
+        "Assisted",
+        "Shows the best match first and waits for your tap.",
+    );
+
+    companion object {
+        fun fromWire(raw: String?): AutomationMode =
+            entries.firstOrNull { it.wireValue == raw } ?: SMART_HYBRID
+    }
+}
+
+data class AutomationPreferences(
+    val exhaustedModeEnabled: Boolean = false,
+    val automationMode: AutomationMode = AutomationMode.SMART_HYBRID,
+    val preferredProvider: String = "youtube",
+    val autoHandoffYoutube: Boolean = true,
+    val maxVideoDurationMinutes: Int = 45,
+    val allowNativeFallback: Boolean = true,
+)
+
+data class AutomationCandidate(
+    val provider: String,
+    val contentId: String,
+    val title: String,
+    val description: String? = null,
+    val creator: String? = null,
+    val thumbnailUrl: String? = null,
+    val durationSeconds: Int? = null,
+    val externalUrl: String? = null,
+    val playbackCapability: String = "external_handoff",
+    val sourceOrigin: String = "youtube_smart_search",
+    val score: Float = 0f,
+    val matchPercent: Int = 0,
+    val reason: String = "",
+    val topics: List<String> = emptyList(),
+)
+
+data class AutomationExecutionResult(
+    val eventId: String,
+    val status: String,
+    val automationMode: AutomationMode,
+    val shouldAutoOpenHandoff: Boolean,
+    val requiresConfirmation: Boolean,
+    val searchQuery: String,
+    val selectedPick: AutomationCandidate,
+    val alternatives: List<AutomationCandidate> = emptyList(),
+    val handoffUrl: String? = null,
+    val youtubeLiveSearchAvailable: Boolean = false,
+    val disclosure: String = "",
+    val setupHint: String? = null,
+)
+
+data class AutomationEventItem(
+    val eventId: String,
+    val automationMode: AutomationMode,
+    val trigger: String,
+    val searchQuery: String? = null,
+    val selectedProvider: String? = null,
+    val selectedTitle: String? = null,
+    val handoffUrl: String? = null,
+    val status: String,
+    val reason: String? = null,
+    val createdAt: String,
+)
+
+data class AutomationStatus(
+    val preferences: AutomationPreferences,
+    val youtubeLiveSearchAvailable: Boolean = false,
+    val youtubeOauthConnected: Boolean = false,
+    val setupHint: String? = null,
+    val topTopics: List<String> = emptyList(),
+    val avoidedTopics: List<String> = emptyList(),
+    val lastEvent: AutomationEventItem? = null,
+    val recentEvents: List<AutomationEventItem> = emptyList(),
 )

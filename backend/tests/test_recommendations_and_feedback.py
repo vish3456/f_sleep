@@ -4,6 +4,10 @@ from app.core.config import settings
 from app.main import app
 from app.repositories.content_repository import ContentRepository, get_content_repository
 from app.repositories.feedback_repository import FeedbackRepository, get_feedback_repository
+from app.repositories.intelligence_repository import (
+    IntelligenceRepository,
+    get_intelligence_repository,
+)
 from app.repositories.user_repository import UserRepository, get_user_repository
 from app.services.ai.factory import get_ai_provider
 from app.services.ai.local_provider import LocalCalmAIProvider
@@ -23,10 +27,12 @@ def _setup(monkeypatch):
     user_repo = UserRepository(fake_db)
     content_repo = ContentRepository(fake_db)
     feedback_repo = FeedbackRepository(fake_db)
+    intel_repo = IntelligenceRepository(fake_db)
 
     app.dependency_overrides[get_user_repository] = lambda: user_repo
     app.dependency_overrides[get_content_repository] = lambda: content_repo
     app.dependency_overrides[get_feedback_repository] = lambda: feedback_repo
+    app.dependency_overrides[get_intelligence_repository] = lambda: intel_repo
     app.dependency_overrides[get_ai_provider] = lambda: LocalCalmAIProvider()
 
     client = TestClient(app)
@@ -152,11 +158,13 @@ def test_interest_ranking_modes_and_score_breakdown(monkeypatch):
         assert top["reason"]
         bd = top["breakdown"]
         expected = round(
-            0.35 * bd["interest_similarity"]
-            + 0.20 * bd["duration_fit"]
-            + 0.20 * bd["feedback_score"]
-            + 0.15 * bd["novelty"]
-            + 0.10 * bd["stage_and_style_fit"],
+            0.28 * bd["interest_similarity"]
+            + 0.15 * bd["semantic_similarity"]
+            + 0.17 * bd["duration_fit"]
+            + 0.18 * bd["feedback_score"]
+            + 0.12 * bd["novelty"]
+            + 0.10 * bd["stage_and_style_fit"]
+            - bd["avoided_penalty"],
             4,
         )
         assert abs(top["score"] - expected) < 0.001

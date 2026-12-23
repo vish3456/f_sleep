@@ -5,14 +5,20 @@ import com.sleepflow.core.network.ApiClientFactory
 import com.sleepflow.data.local.DataStoreTokenStore
 import com.sleepflow.data.local.TokenStore
 import com.sleepflow.data.repository.AuthRepositoryImpl
+import com.sleepflow.data.repository.AutomationRepositoryImpl
 import com.sleepflow.data.repository.ContentRepositoryImpl
+import com.sleepflow.data.repository.IntegrationRepositoryImpl
+import com.sleepflow.data.repository.IntelligenceRepositoryImpl
 import com.sleepflow.data.repository.ProfileRepositoryImpl
 import com.sleepflow.data.repository.RecommendationRepositoryImpl
 import com.sleepflow.data.repository.SavedContentRepositoryImpl
 import com.sleepflow.data.repository.SessionRepositoryImpl
 import com.sleepflow.data.repository.VoiceRepositoryImpl
 import com.sleepflow.domain.repository.AuthRepository
+import com.sleepflow.domain.repository.AutomationRepository
 import com.sleepflow.domain.repository.ContentRepository
+import com.sleepflow.domain.repository.IntegrationRepository
+import com.sleepflow.domain.repository.IntelligenceRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import com.sleepflow.domain.repository.RecommendationRepository
 import com.sleepflow.domain.repository.SavedContentRepository
@@ -53,6 +59,18 @@ class AppContainer(context: Context) {
         authRepository = authRepository,
     )
     val savedContentRepository: SavedContentRepository = SavedContentRepositoryImpl(
+        api = api,
+        authRepository = authRepository,
+    )
+    val intelligenceRepository: IntelligenceRepository = IntelligenceRepositoryImpl(
+        api = api,
+        authRepository = authRepository,
+    )
+    val integrationRepository: IntegrationRepository = IntegrationRepositoryImpl(
+        api = api,
+        authRepository = authRepository,
+    )
+    val automationRepository: AutomationRepository = AutomationRepositoryImpl(
         api = api,
         authRepository = authRepository,
     )

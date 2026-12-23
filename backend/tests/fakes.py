@@ -104,6 +104,13 @@ class InMemoryMongoDatabase:
             "content_sources": InMemoryCollection(unique_keys=[("_id",), ("name",)]),
             "content_items": InMemoryCollection(unique_keys=[("_id",)]),
             "user_feedback": InMemoryCollection(unique_keys=[("_id",)]),
+            "user_content_signals": InMemoryCollection(unique_keys=[("_id",)]),
+            "user_interest_profiles": InMemoryCollection(
+                unique_keys=[("_id",), ("user_id", "topic")]
+            ),
+            "content_embeddings": InMemoryCollection(
+                unique_keys=[("_id",), ("content_id", "model_name")]
+            ),
             "voice_commands": InMemoryCollection(unique_keys=[("_id",)]),
             "sleep_sessions": InMemoryCollection(unique_keys=[("_id",)]),
             "session_queue": InMemoryCollection(
@@ -115,6 +122,16 @@ class InMemoryMongoDatabase:
             "generated_content": InMemoryCollection(
                 unique_keys=[("_id",), ("generation_job_id", "chunk_index")]
             ),
+            "connected_accounts": InMemoryCollection(
+                unique_keys=[("_id",), ("user_id", "provider")]
+            ),
+            "provider_capabilities": InMemoryCollection(
+                unique_keys=[("_id",), ("provider",)]
+            ),
+            "automation_preferences": InMemoryCollection(
+                unique_keys=[("_id",), ("user_id",)]
+            ),
+            "automation_events": InMemoryCollection(unique_keys=[("_id",)]),
         }
 
     def __getitem__(self, name: str) -> InMemoryCollection:

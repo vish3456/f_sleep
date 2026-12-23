@@ -7,7 +7,7 @@ SleepFlow uses **MongoDB Atlas** accessed through the official **PyMongo `AsyncM
 - Idempotent bootstrap CLI: [init_schema.py](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/database/mongodb/init_schema.py)
 - Atlas Vector Search definition: [atlas_vector_index.json](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/database/mongodb/atlas_vector_index.json)
 
-## Domain Collections (15 Total)
+## Domain Collections (21 Total)
 
 ### Identity (User-Owned)
 | Collection | Owner Field | Key Fields & Constraints | Indexes |
@@ -21,6 +21,8 @@ SleepFlow uses **MongoDB Atlas** accessed through the official **PyMongo `AsyncM
 | `user_interests` | `user_id` | `_id`, `user_id`, `interest_key`, `preference_score` (0–1), `created_at` | Unique `(user_id, interest_key)` |
 | `user_preferences` | `user_id` | `_id`, `user_id`, `preferred_content_mode`, `preferred_intensity`, `enable_inactivity_helper`, `inactivity_minutes` (5–180), `excluded_categories`, `preferences_json`, `created_at`, `updated_at` | Unique `user_id` |
 | `user_feedback` | `user_id` | `_id`, `user_id`, `content_id`, `session_id`, `feedback_type` (`like`/`dislike`/`skip`/`rating`), `rating` (1–5), `note`, `created_at` | `(user_id, created_at DESC)` |
+| `user_content_signals` | `user_id` | `_id`, `user_id`, `provider`, `content_id`, `topic`, `category`, `signal_type`, `signal_strength` (-1..1), `consent_context`, `observed_at`, `created_at` | `(user_id, observed_at DESC)` |
+| `user_interest_profiles` | `user_id` | `_id`, `user_id`, `topic`, `category`, `score` (0..1), `confidence` (0..1), `source`, `horizon` (`long_term`/`emerging`/`session_specific`), `is_avoided`, `signal_count`, `created_at`, `updated_at` | Unique `(user_id, topic)`, `(user_id, score DESC)` |
 
 ### Content (Shared Catalogue — Admin/Backend Writes Only)
 | Collection | Key Fields & Constraints | Indexes |
@@ -54,8 +56,20 @@ SleepFlow uses **MongoDB Atlas** accessed through the official **PyMongo `AsyncM
 | `generation_jobs` | `user_id` | `_id`, `user_id`, `session_id`, `status`, `provider`, `model_name`, `model_version`, `prompt_version`, `request_params`, `input_tokens`, `output_tokens`, `estimated_cost_usd`, `latency_ms`, `error_message`, `created_at`, `updated_at`, `completed_at` | `(user_id, created_at DESC)`, `(status, created_at DESC)` |
 | `generated_content` | `user_id` | `_id`, `user_id`, `generation_job_id`, `content_item_id`, `chunk_index` (>=0), `chunk_text`, `audio_storage_key`, `model_name`, `model_version`, `safety_status`, `safety_report`, `created_at` | Unique `(generation_job_id, chunk_index)`, `(user_id, content_item_id)` |
 
+### Universal Provider Integrations (Phase 5)
+| Collection | Owner Field | Key Fields & Constraints | Indexes |
+|---|---|---|---|
+| `connected_accounts` | `user_id` (user-owned) | `_id`, `user_id`, `provider`, `provider_user_id`, `display_label`, `encrypted_access_token` (Fernet), `encrypted_refresh_token` (Fernet), `expires_at`, `scopes`, `connection_status` (`connected`/`pending`/`expired`/`revoked`/`error`), `provider_config`, `created_at`, `updated_at` | Unique `(user_id, provider)`, `(user_id, updated_at DESC)` |
+| `provider_capabilities` | Shared catalogue | `_id`, `provider`, `display_name`, `category`, `auth_type` (`none`/`oauth2`/`rss_url`), `capabilities`, `limitations`, `is_active`, `created_at`, `updated_at` | Unique `provider` |
+
+### Universal Automation / Exhausted Mode (Phase 6)
+| Collection | Owner Field | Key Fields & Constraints | Indexes |
+|---|---|---|---|
+| `automation_preferences` | `user_id` (user-owned) | `_id`, `user_id`, `exhausted_mode_enabled`, `automation_mode` (`assisted`/`automatic`/`smart_hybrid`), `preferred_provider` (`youtube`/`sleepflow`/`hybrid`), `auto_handoff_youtube`, `max_video_duration_minutes` (5–240), `allow_native_fallback`, `created_at`, `updated_at` | Unique `user_id` |
+| `automation_events` | `user_id` (user-owned) | `_id`, `user_id`, `session_id`, `automation_mode`, `trigger`, `search_query`, `selected_provider`, `selected_content_id`, `selected_title`, `handoff_url`, `status` (`planned`/`executed`/`handed_off`/`fallback_native`/`stopped`/`failed`), `reason`, `metadata`, `created_at` | `(user_id, created_at DESC)` |
+
 ## User Data Isolation (Replacing Database RLS)
-All 12 user-owned collections must be queried and written through [UserScopedRepository](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/backend/app/repositories/base.py). It copies caller filters and **unconditionally overwrites** the owner field (`user_id`, or `_id` for `users`) with the verified JWT `AuthenticatedUser.user_id`.
+All 17 user-owned collections must be queried and written through [UserScopedRepository](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/backend/app/repositories/base.py). It copies caller filters and **unconditionally overwrites** the owner field (`user_id`, or `_id` for `users`) with the verified JWT `AuthenticatedUser.user_id`.
 
 ## Verification Status
 Validators, indexes, isolation guard, and `atlas_vector_index.json` are verified locally by `backend/tests/test_mongodb_schema.py`. Run `database/mongodb/init_schema.py` against your MongoDB Atlas cluster once `MONGODB_URI` is configured in `backend/.env`.

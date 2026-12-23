@@ -20,7 +20,7 @@ VECTOR_INDEX_PATH = (
 
 
 def test_all_fourteen_master_spec_collections_have_validators_and_indexes():
-    assert len(REQUIRED_COLLECTIONS) == 15
+    assert len(REQUIRED_COLLECTIONS) == 21
     assert set(REQUIRED_COLLECTIONS) == USER_OWNED_COLLECTIONS | SHARED_CATALOG_COLLECTIONS
 
     for name in REQUIRED_COLLECTIONS:

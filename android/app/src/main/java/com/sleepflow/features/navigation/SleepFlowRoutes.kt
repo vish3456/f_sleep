@@ -14,5 +14,9 @@ object SleepFlowRoutes {
     const val HISTORY = "history"
     const val LIBRARY = "library"
     const val SHARE_INTAKE = "share/intake"
+    const val INTELLIGENCE = "intelligence"
+    const val INTEGRATIONS = "integrations"
+    const val AUTOMATION = "automation"
+    const val AUTOMATION_AUTORUN = "automation/autorun"
     const val SETTINGS = "settings"
 }

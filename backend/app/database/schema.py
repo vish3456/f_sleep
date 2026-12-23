@@ -13,10 +13,12 @@ REQUIRED_COLLECTIONS: list[str] = [
     # Identity
     "users",
     "user_settings",
-    # Personalization
+    # Personalization & Intelligence
     "user_interests",
     "user_preferences",
     "user_feedback",
+    "user_content_signals",
+    "user_interest_profiles",
     # Content
     "content_sources",
     "content_items",
@@ -31,6 +33,12 @@ REQUIRED_COLLECTIONS: list[str] = [
     # Generation
     "generation_jobs",
     "generated_content",
+    # Integrations (Phase 5)
+    "connected_accounts",
+    "provider_capabilities",
+    # Automation (Phase 6)
+    "automation_preferences",
+    "automation_events",
 ]
 
 USER_OWNED_COLLECTIONS: frozenset[str] = frozenset(
@@ -40,6 +48,8 @@ USER_OWNED_COLLECTIONS: frozenset[str] = frozenset(
         "user_interests",
         "user_preferences",
         "user_feedback",
+        "user_content_signals",
+        "user_interest_profiles",
         "sleep_sessions",
         "session_queue",
         "session_events",
@@ -47,6 +57,9 @@ USER_OWNED_COLLECTIONS: frozenset[str] = frozenset(
         "generation_jobs",
         "generated_content",
         "saved_content",
+        "connected_accounts",
+        "automation_preferences",
+        "automation_events",
     }
 )
 
@@ -55,6 +68,7 @@ SHARED_CATALOG_COLLECTIONS: frozenset[str] = frozenset(
         "content_sources",
         "content_items",
         "content_embeddings",
+        "provider_capabilities",
     }
 )
 
@@ -180,6 +194,70 @@ COLLECTION_VALIDATORS: dict[str, dict[str, Any]] = {
             "rating": {"bsonType": ["int", "null"], "minimum": 1, "maximum": 5},
             "note": _NULLABLE_STR,
             "created_at": _DATE_SCHEMA,
+        },
+    ),
+    "user_content_signals": _validator(
+        [
+            "_id",
+            "user_id",
+            "provider",
+            "signal_type",
+            "signal_strength",
+            "consent_context",
+            "observed_at",
+            "created_at",
+        ],
+        {
+            "_id": _UUID_SCHEMA,
+            "user_id": _UUID_SCHEMA,
+            "provider": {"bsonType": "string", "minLength": 1, "maxLength": 64},
+            "content_id": _NULLABLE_UUID,
+            "topic": _NULLABLE_STR,
+            "category": _NULLABLE_STR,
+            "signal_type": {
+                "enum": [
+                    "explicit_like", "explicit_dislike", "explicit_interest",
+                    "saved_content", "shared_content", "session_completed",
+                    "session_skipped", "search_query", "manual_override",
+                ]
+            },
+            "signal_strength": {"bsonType": ["double", "int"], "minimum": -1.0, "maximum": 1.0},
+            "consent_context": {"bsonType": "string", "minLength": 1, "maxLength": 120},
+            "observed_at": _DATE_SCHEMA,
+            "created_at": _DATE_SCHEMA,
+        },
+    ),
+    "user_interest_profiles": _validator(
+        [
+            "_id",
+            "user_id",
+            "topic",
+            "score",
+            "confidence",
+            "source",
+            "horizon",
+            "is_avoided",
+            "created_at",
+            "updated_at",
+        ],
+        {
+            "_id": _UUID_SCHEMA,
+            "user_id": _UUID_SCHEMA,
+            "topic": {"bsonType": "string", "minLength": 1, "maxLength": 64},
+            "category": _NULLABLE_STR,
+            "score": {"bsonType": ["double", "int"], "minimum": 0.0, "maximum": 1.0},
+            "confidence": {"bsonType": ["double", "int"], "minimum": 0.0, "maximum": 1.0},
+            "source": {
+                "enum": [
+                    "onboarding", "explicit_feedback", "shared_opt_in",
+                    "session_history", "manual_edit", "inferred",
+                ]
+            },
+            "horizon": {"enum": ["long_term", "emerging", "session_specific"]},
+            "is_avoided": {"bsonType": "bool"},
+            "signal_count": {"bsonType": "int", "minimum": 0},
+            "created_at": _DATE_SCHEMA,
+            "updated_at": _DATE_SCHEMA,
         },
     ),
     "content_sources": _validator(
@@ -417,6 +495,131 @@ COLLECTION_VALIDATORS: dict[str, dict[str, Any]] = {
             "updated_at": _DATE_SCHEMA,
         },
     ),
+    "connected_accounts": _validator(
+        [
+            "_id",
+            "user_id",
+            "provider",
+            "connection_status",
+            "scopes",
+            "created_at",
+            "updated_at",
+        ],
+        {
+            "_id": _UUID_SCHEMA,
+            "user_id": _UUID_SCHEMA,
+            "provider": {"bsonType": "string", "minLength": 1, "maxLength": 64},
+            "provider_user_id": _NULLABLE_STR,
+            "display_label": _NULLABLE_STR,
+            "encrypted_access_token": _NULLABLE_STR,
+            "encrypted_refresh_token": _NULLABLE_STR,
+            "expires_at": _NULLABLE_DATE,
+            "scopes": {"bsonType": "array", "items": {"bsonType": "string"}},
+            "connection_status": {
+                "enum": ["connected", "pending", "expired", "revoked", "error"]
+            },
+            "provider_config": {"bsonType": "object"},
+            "created_at": _DATE_SCHEMA,
+            "updated_at": _DATE_SCHEMA,
+        },
+    ),
+    "provider_capabilities": _validator(
+        [
+            "_id",
+            "provider",
+            "display_name",
+            "category",
+            "auth_type",
+            "capabilities",
+            "limitations",
+            "is_active",
+            "created_at",
+            "updated_at",
+        ],
+        {
+            "_id": _UUID_SCHEMA,
+            "provider": {"bsonType": "string", "minLength": 1, "maxLength": 64},
+            "display_name": {"bsonType": "string", "minLength": 1, "maxLength": 120},
+            "category": {
+                "enum": [
+                    "native",
+                    "podcast",
+                    "video",
+                    "music",
+                    "audiobook",
+                    "reading",
+                    "social",
+                    "news",
+                ]
+            },
+            "auth_type": {"enum": ["none", "oauth2", "rss_url"]},
+            "capabilities": {"bsonType": "array", "items": {"bsonType": "string"}},
+            "limitations": {"bsonType": "array", "items": {"bsonType": "string"}},
+            "is_active": {"bsonType": "bool"},
+            "created_at": _DATE_SCHEMA,
+            "updated_at": _DATE_SCHEMA,
+        },
+    ),
+    "automation_preferences": _validator(
+        [
+            "_id",
+            "user_id",
+            "exhausted_mode_enabled",
+            "automation_mode",
+            "preferred_provider",
+            "auto_handoff_youtube",
+            "allow_native_fallback",
+            "created_at",
+            "updated_at",
+        ],
+        {
+            "_id": _UUID_SCHEMA,
+            "user_id": _UUID_SCHEMA,
+            "exhausted_mode_enabled": {"bsonType": "bool"},
+            "automation_mode": {"enum": ["assisted", "automatic", "smart_hybrid"]},
+            "preferred_provider": {"enum": ["youtube", "sleepflow", "hybrid"]},
+            "auto_handoff_youtube": {"bsonType": "bool"},
+            "max_video_duration_minutes": {"bsonType": "int", "minimum": 5, "maximum": 240},
+            "allow_native_fallback": {"bsonType": "bool"},
+            "created_at": _DATE_SCHEMA,
+            "updated_at": _DATE_SCHEMA,
+        },
+    ),
+    "automation_events": _validator(
+        [
+            "_id",
+            "user_id",
+            "automation_mode",
+            "trigger",
+            "status",
+            "created_at",
+        ],
+        {
+            "_id": _UUID_SCHEMA,
+            "user_id": _UUID_SCHEMA,
+            "session_id": _NULLABLE_UUID,
+            "automation_mode": {"enum": ["assisted", "automatic", "smart_hybrid"]},
+            "trigger": {"bsonType": "string", "minLength": 1, "maxLength": 64},
+            "search_query": _NULLABLE_STR,
+            "selected_provider": _NULLABLE_STR,
+            "selected_content_id": _NULLABLE_STR,
+            "selected_title": _NULLABLE_STR,
+            "handoff_url": _NULLABLE_STR,
+            "status": {
+                "enum": [
+                    "planned",
+                    "executed",
+                    "handed_off",
+                    "fallback_native",
+                    "stopped",
+                    "failed",
+                ]
+            },
+            "reason": _NULLABLE_STR,
+            "metadata": {"bsonType": "object"},
+            "created_at": _DATE_SCHEMA,
+        },
+    ),
 }
 
 COLLECTION_INDEXES: dict[str, list[IndexModel]] = {
@@ -440,6 +643,23 @@ COLLECTION_INDEXES: dict[str, list[IndexModel]] = {
         IndexModel(
             [("user_id", ASCENDING), ("created_at", DESCENDING)],
             name="idx_feedback_user_created",
+        ),
+    ],
+    "user_content_signals": [
+        IndexModel(
+            [("user_id", ASCENDING), ("observed_at", DESCENDING)],
+            name="idx_signals_user_observed",
+        ),
+    ],
+    "user_interest_profiles": [
+        IndexModel(
+            [("user_id", ASCENDING), ("topic", ASCENDING)],
+            unique=True,
+            name="uniq_interest_profiles_user_topic",
+        ),
+        IndexModel(
+            [("user_id", ASCENDING), ("score", DESCENDING)],
+            name="idx_interest_profiles_user_score",
         ),
     ],
     "content_sources": [
@@ -534,6 +754,37 @@ COLLECTION_INDEXES: dict[str, list[IndexModel]] = {
             unique=True,
             partialFilterExpression={"normalized_url": {"$type": "string"}},
             name="uniq_saved_content_user_url",
+        ),
+    ],
+    "connected_accounts": [
+        IndexModel(
+            [("user_id", ASCENDING), ("provider", ASCENDING)],
+            unique=True,
+            name="uniq_connected_accounts_user_provider",
+        ),
+        IndexModel(
+            [("user_id", ASCENDING), ("updated_at", DESCENDING)],
+            name="idx_connected_accounts_user_updated",
+        ),
+    ],
+    "provider_capabilities": [
+        IndexModel(
+            [("provider", ASCENDING)],
+            unique=True,
+            name="uniq_provider_capabilities_provider",
+        ),
+    ],
+    "automation_preferences": [
+        IndexModel(
+            [("user_id", ASCENDING)],
+            unique=True,
+            name="uniq_automation_preferences_user_id",
+        ),
+    ],
+    "automation_events": [
+        IndexModel(
+            [("user_id", ASCENDING), ("created_at", DESCENDING)],
+            name="idx_automation_events_user_created",
         ),
     ],
 }
