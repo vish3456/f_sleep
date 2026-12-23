@@ -70,7 +70,14 @@
 - [x] `SleepFadeCalculator` gradual 60-second ease-out volume fade, `fade_started` / `item_started` / `item_completed` / `item_skipped` / `timer_extended` backend sync, `"Gently fading out..."` player indicator, and calm session summary on completion.
 - [x] Calm Midnight Minimal **Listening History** screen (`HistoryRoute` / `HistoryViewModel` / `HistoryScreen`) wired from Home and `SleepFlowNavHost`.
 
-## Sprint 7 Entry Checklist (Integration, Offline & Privacy Testing)
-1. Offline caching / graceful reconnection UX across playback and session sync.
-2. Playback interruption stress tests (incoming call audio focus, headphone unplug, network drop).
-3. Battery, memory & privacy audit before MVP release packaging (Sprint 8).
+## Universal Spec Phase 3 Checklist (Share-to-SleepFlow & Saved Content Library)
+- [x] Extended MongoDB Atlas schema to **15 collections** adding owner-scoped `saved_content` (`idx_saved_content_user_created`, unique partial `uniq_saved_content_user_url`, cascade-deleted on `DELETE /api/v1/profile`).
+- [x] Added SSRF-safe URL validator/normalizer (tracking-param stripping, YouTube/Spotify/Reddit/Audible/Kindle/Podcast/Web detection, public-host check) and injectable oEmbed/OpenGraph metadata fetcher with graceful `metadata_accessible: false` handling.
+- [x] Added deterministic content intelligence classifier (category, topics, EN/HI language detection, `bedtime_suitability` + note) and consent-gated `influence_recommendations` (`false` by default).
+- [x] Mounted `/api/v1/content/shared`, `GET/POST /api/v1/content/saved`, `PATCH/DELETE /api/v1/content/saved/{saved_id}` (before `/{content_id}`).
+- [x] Implemented Android `ACTION_SEND` (`text/plain`) receiver (`ShareIntentParser`, `MainActivity` `singleTop` + `onNewIntent`), `ShareIntakeScreen` (topic/category confirmation + explicit recommendation consent switch), `SavedLibraryScreen` (provider badge, suitability, consent toggle, external handoff, delete), and **Save** chip in `SessionPlayerScreen`.
+
+## Next Milestone (Universal Spec Phase 4 — User Interest Intelligence & Semantic Retrieval)
+1. Add `user_content_signals` and provenance-tracked `user_interest_profiles` collections + `/api/v1/intelligence/*` (analyze, inspect, correct, reset, delete).
+2. Wire embedding generation + Atlas Vector Search / cosine similarity retrieval.
+3. Add offline recommendation evaluation harness (`Precision@K`, `Recall@K`, `NDCG@K`, diversity, novelty).

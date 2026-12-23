@@ -17,6 +17,7 @@ data class SessionPlayerUiState(
     val currentReason: String? = null,
     val feedbackState: FeedbackType? = null,
     val feedbackConfirmation: String? = null,
+    val isCurrentStorySaved: Boolean = false,
     val currentChunkIndex: Int = 0,
     val isPlaying: Boolean = false,
     val isFadingOut: Boolean = false,

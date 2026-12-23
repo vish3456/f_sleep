@@ -7,7 +7,7 @@ SleepFlow uses **MongoDB Atlas** accessed through the official **PyMongo `AsyncM
 - Idempotent bootstrap CLI: [init_schema.py](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/database/mongodb/init_schema.py)
 - Atlas Vector Search definition: [atlas_vector_index.json](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/database/mongodb/atlas_vector_index.json)
 
-## Domain Collections (14 Total)
+## Domain Collections (15 Total)
 
 ### Identity (User-Owned)
 | Collection | Owner Field | Key Fields & Constraints | Indexes |
@@ -28,6 +28,11 @@ SleepFlow uses **MongoDB Atlas** accessed through the official **PyMongo `AsyncM
 | `content_sources` | `_id`, `name`, `source_type` (`ai_generated`/`external_curated`/`public_domain`), `base_url`, `license_type`, `attribution_template`, `is_verified_reusable`, `is_active`, `metadata`, `created_at`, `updated_at` | Unique `name` |
 | `content_items` | `_id`, `title`, `description`, `category` (11 enums), `content_type`, `source_type`, `source_id`, `content_text`, `audio_url`, `duration_seconds`, `language_code`, `narration_style`, `intensity_level`, `session_stage_fit`, `source_name`, `source_url`, `attribution`, `generation_model`, `generation_version`, `safety_metadata`, `generation_metadata`, `is_published`, `created_at`, `updated_at` | `(category, language_code, is_published)`, `source_id`, `intensity_level` |
 | `content_embeddings` | `_id`, `content_id`, `model_name`, `embedding` (array of exactly `768` numbers), `created_at` | Unique `(content_id, model_name)` + Atlas Vector Search (`content_embeddings_vector_idx`, cosine, 768 dims) |
+
+### Saved & Shared Library (User-Owned — Phase 3)
+| Collection | Owner Field | Key Fields & Constraints | Indexes |
+|---|---|---|---|
+| `saved_content` | `user_id` | `_id`, `user_id`, `provider`, `provider_content_id`, `external_url`, `normalized_url`, `title`, `description`, `creator`, `thumbnail_url`, `content_type`, `category`, `topics`, `language_code`, `duration_seconds`, `bedtime_suitability` (`high`/`medium`/`low`), `suitability_note`, `playback_capability` (`native_audio`/`external_handoff`/`read_aloud`), `influence_recommendations` (default `false`), `user_confirmed_topics`, `raw_shared_text`, `provider_metadata`, `created_at`, `updated_at` | `(user_id, created_at DESC)`, Partial unique `(user_id, normalized_url)` where `normalized_url` is string |
 
 ### Sessions (User-Owned)
 | Collection | Owner Field | Key Fields & Constraints | Indexes |
@@ -50,7 +55,7 @@ SleepFlow uses **MongoDB Atlas** accessed through the official **PyMongo `AsyncM
 | `generated_content` | `user_id` | `_id`, `user_id`, `generation_job_id`, `content_item_id`, `chunk_index` (>=0), `chunk_text`, `audio_storage_key`, `model_name`, `model_version`, `safety_status`, `safety_report`, `created_at` | Unique `(generation_job_id, chunk_index)`, `(user_id, content_item_id)` |
 
 ## User Data Isolation (Replacing Database RLS)
-All 11 user-owned collections must be queried and written through [UserScopedRepository](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/backend/app/repositories/base.py). It copies caller filters and **unconditionally overwrites** the owner field (`user_id`, or `_id` for `users`) with the verified JWT `AuthenticatedUser.user_id`.
+All 12 user-owned collections must be queried and written through [UserScopedRepository](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/backend/app/repositories/base.py). It copies caller filters and **unconditionally overwrites** the owner field (`user_id`, or `_id` for `users`) with the verified JWT `AuthenticatedUser.user_id`.
 
 ## Verification Status
 Validators, indexes, isolation guard, and `atlas_vector_index.json` are verified locally by `backend/tests/test_mongodb_schema.py`. Run `database/mongodb/init_schema.py` against your MongoDB Atlas cluster once `MONGODB_URI` is configured in `backend/.env`.

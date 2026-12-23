@@ -39,6 +39,7 @@ fun HomeRoute(
     refreshKey: Int,
     onStartNightClick: () -> Unit,
     onEditInterestsClick: () -> Unit,
+    onLibraryClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
     onSettingsClick: () -> Unit,
 ) {
@@ -56,6 +57,7 @@ fun HomeRoute(
         onStartNightClick = onStartNightClick,
         onRetryClick = viewModel::refreshProfile,
         onEditInterestsClick = onEditInterestsClick,
+        onLibraryClick = onLibraryClick,
         onHistoryClick = onHistoryClick,
         onSettingsClick = onSettingsClick,
     )
@@ -67,6 +69,7 @@ fun HomeScreen(
     onStartNightClick: () -> Unit,
     onRetryClick: () -> Unit,
     onEditInterestsClick: () -> Unit,
+    onLibraryClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {},
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -153,13 +156,24 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(SleepFlowSpacing.sm),
             ) {
                 SleepFlowSecondaryButton(
-                    text = "Interests",
-                    onClick = onEditInterestsClick,
+                    text = "Library",
+                    onClick = onLibraryClick,
                     modifier = Modifier.weight(1f),
                 )
                 SleepFlowSecondaryButton(
                     text = "History",
                     onClick = onHistoryClick,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(SleepFlowSpacing.xs))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(SleepFlowSpacing.sm),
+            ) {
+                SleepFlowSecondaryButton(
+                    text = "Interests",
+                    onClick = onEditInterestsClick,
                     modifier = Modifier.weight(1f),
                 )
                 SleepFlowSecondaryButton(

@@ -89,6 +89,11 @@ All `/api/v1/content*` routes require `Authorization: Bearer <access-jwt>`.
 | `POST` | `/api/v1/content/generate` | Runs the AI pipeline (user context → cache check → `AIProvider` → bedtime safety check → `generation_jobs` + `generated_content` + `content_items` persistence). Falls back to `LocalCalmAIProvider` when `GEMINI_API_KEY` is unset and `AI_ALLOW_LOCAL_FALLBACK=true`. |
 | `GET` | `/api/v1/content` | Lists published content items (filterable by `category`, `content_type`, `limit`). |
 | `POST` | `/api/v1/content/search` | Searches published content using metadata filters and case-insensitive title match. |
+| `POST` | `/api/v1/content/shared` | Ingests a shared URL/text (`ACTION_SEND`), enforces SSRF-safe scheme/host checks, normalizes tracking params, deduplicates, fetches public oEmbed/OpenGraph metadata when accessible, classifies category/topics/bedtime suitability, and saves to `saved_content` (`influence_recommendations` defaults to `false`). |
+| `GET` | `/api/v1/content/saved` | Lists user's saved/shared library items (filterable by `provider`, `category`, `limit`). |
+| `POST` | `/api/v1/content/saved` | Saves an existing SleepFlow `content_items` entry or manual shared item (`201 Created`). |
+| `PATCH` | `/api/v1/content/saved/{saved_id}` | Updates title, confirms/edits category & topics, and applies opt-in `influence_recommendations` consent (nudging `user_interests` only when toggled on). |
+| `DELETE` | `/api/v1/content/saved/{saved_id}` | Deletes an item from the user's saved library (owner-isolated). |
 | `GET` | `/api/v1/content/{content_id}` | Returns published content item, ordered approved chunks, and `full_text`. |
 
 ---

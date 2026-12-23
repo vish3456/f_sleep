@@ -16,6 +16,7 @@ import com.sleepflow.domain.model.VoiceIntent
 import com.sleepflow.domain.repository.ContentRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import com.sleepflow.domain.repository.RecommendationRepository
+import com.sleepflow.domain.repository.SavedContentRepository
 import com.sleepflow.domain.repository.SessionRepository
 import com.sleepflow.domain.repository.VoiceRepository
 import com.sleepflow.features.voice.VoiceInputEngine
@@ -36,6 +37,7 @@ class SessionPlayerViewModel(
     private val recommendationRepository: RecommendationRepository,
     private val voiceRepository: VoiceRepository,
     private val sessionRepository: SessionRepository,
+    private val savedContentRepository: SavedContentRepository,
     private val narrationEngine: NarrationEngine,
     private val voiceInputEngine: VoiceInputEngine,
     private val startTimerLoop: Boolean = true,
@@ -187,6 +189,7 @@ class SessionPlayerViewModel(
                 currentReason = item.reason.ifBlank { null },
                 feedbackState = null,
                 feedbackConfirmation = null,
+                isCurrentStorySaved = false,
                 currentChunkIndex = 0,
                 isStoryFinished = false,
                 playedContentIds = (current.playedContentIds + item.content.contentId).distinct().takeLast(50),
@@ -390,6 +393,7 @@ class SessionPlayerViewModel(
                 playedTitles = emptyList(),
                 feedbackState = null,
                 feedbackConfirmation = null,
+                isCurrentStorySaved = false,
                 isGenerating = true,
                 isPlaying = false,
                 isStoryFinished = false,
@@ -446,6 +450,22 @@ class SessionPlayerViewModel(
         }
         viewModelScope.launch {
             recommendationRepository.submitFeedback(currentId, FeedbackType.LIKE)
+        }
+    }
+
+    fun saveCurrentStory() {
+        val currentId = _uiState.value.story?.content?.contentId ?: return
+        _uiState.update {
+            it.copy(
+                isCurrentStorySaved = true,
+                feedbackConfirmation = "Added to your Saved library.",
+            )
+        }
+        viewModelScope.launch {
+            savedContentRepository.saveSleepFlowStory(
+                contentId = currentId,
+                influenceRecommendations = false,
+            )
         }
     }
 
@@ -678,6 +698,7 @@ class SessionPlayerViewModel(
         private val recommendationRepository: RecommendationRepository,
         private val voiceRepository: VoiceRepository,
         private val sessionRepository: SessionRepository,
+        private val savedContentRepository: SavedContentRepository,
         private val narrationEngine: NarrationEngine,
         private val voiceInputEngine: VoiceInputEngine,
     ) : ViewModelProvider.Factory {
@@ -689,6 +710,7 @@ class SessionPlayerViewModel(
                 recommendationRepository = recommendationRepository,
                 voiceRepository = voiceRepository,
                 sessionRepository = sessionRepository,
+                savedContentRepository = savedContentRepository,
                 narrationEngine = narrationEngine,
                 voiceInputEngine = voiceInputEngine,
             ) as T

@@ -110,6 +110,7 @@ class InMemoryMongoDatabase:
                 unique_keys=[("_id",), ("session_id", "sequence_number")]
             ),
             "session_events": InMemoryCollection(unique_keys=[("_id",)]),
+            "saved_content": InMemoryCollection(unique_keys=[("_id",)]),
             "generation_jobs": InMemoryCollection(unique_keys=[("_id",)]),
             "generated_content": InMemoryCollection(
                 unique_keys=[("_id",), ("generation_job_id", "chunk_index")]

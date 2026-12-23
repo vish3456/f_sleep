@@ -169,6 +169,34 @@ data class SleepSessionSummary(
     val itemsPlayedCount: Int = 0,
 )
 
+data class IncomingSharePayload(
+    val sharedText: String,
+    val subject: String? = null,
+)
+
+data class SavedContentItem(
+    val savedId: String,
+    val provider: String,
+    val providerContentId: String? = null,
+    val externalUrl: String? = null,
+    val title: String,
+    val description: String? = null,
+    val creator: String? = null,
+    val contentType: String = "article",
+    val category: String = "general_knowledge",
+    val topics: List<String> = emptyList(),
+    val language: String = "en",
+    val durationSeconds: Int? = null,
+    val bedtimeSuitability: String = "medium",
+    val suitabilityNote: String? = null,
+    val playbackCapability: String = "external_handoff",
+    val influenceRecommendations: Boolean = false,
+    val userConfirmedTopics: Boolean = false,
+    val isDuplicate: Boolean = false,
+    val metadataAccessible: Boolean = true,
+    val createdAt: String = "",
+)
+
 data class RecommendedStory(
     val content: ContentItem,
     val chunks: List<ContentChunk>,

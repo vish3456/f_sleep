@@ -11,6 +11,7 @@ import com.sleepflow.domain.model.GeneratedStoryResult
 import com.sleepflow.domain.model.NarrationStyle
 import com.sleepflow.domain.model.ProfileUpdate
 import com.sleepflow.domain.model.RecommendedStory
+import com.sleepflow.domain.model.SavedContentItem
 import com.sleepflow.domain.model.SessionStage
 import com.sleepflow.domain.model.SleepSessionSummary
 import com.sleepflow.domain.model.UserProfile
@@ -19,6 +20,7 @@ import com.sleepflow.domain.repository.AuthRepository
 import com.sleepflow.domain.repository.ContentRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import com.sleepflow.domain.repository.RecommendationRepository
+import com.sleepflow.domain.repository.SavedContentRepository
 import com.sleepflow.domain.repository.SessionRepository
 import com.sleepflow.domain.repository.VoiceRepository
 import com.sleepflow.features.playback.NarrationEngine
@@ -420,6 +422,86 @@ class FakeSessionRepository(
         contentId: String?,
     ): AppResult<Unit> {
         recordedEvents.add(eventType)
+        return AppResult.Success(Unit)
+    }
+}
+
+class FakeSavedContentRepository(
+    var items: MutableList<SavedContentItem> = mutableListOf(
+        SavedContentItem(
+            savedId = "saved-1",
+            provider = "youtube",
+            externalUrl = "https://www.youtube.com/watch?v=space1",
+            title = "Calm Deep Space Documentary",
+            contentType = "video",
+            category = "space_and_astronomy",
+            topics = listOf("space", "stars"),
+            bedtimeSuitability = "high",
+            playbackCapability = "external_handoff",
+            influenceRecommendations = false,
+        ),
+    ),
+    var nextError: String? = null,
+) : SavedContentRepository {
+    val savedStoryIds = mutableListOf<String>()
+
+    override suspend fun ingestShared(
+        sharedText: String?,
+        url: String?,
+        title: String?,
+        influenceRecommendations: Boolean,
+    ): AppResult<SavedContentItem> {
+        nextError?.let { return AppResult.Error(it) }
+        val item = items.first()
+        return AppResult.Success(item)
+    }
+
+    override suspend fun saveSleepFlowStory(
+        contentId: String,
+        influenceRecommendations: Boolean,
+    ): AppResult<SavedContentItem> {
+        nextError?.let { return AppResult.Error(it) }
+        savedStoryIds.add(contentId)
+        val item = SavedContentItem(
+            savedId = "saved-story-$contentId",
+            provider = "sleepflow",
+            providerContentId = contentId,
+            title = "Saved Story",
+            playbackCapability = "native_audio",
+            influenceRecommendations = influenceRecommendations,
+        )
+        items.add(item)
+        return AppResult.Success(item)
+    }
+
+    override suspend fun listSaved(limit: Int): AppResult<List<SavedContentItem>> =
+        nextError?.let { AppResult.Error(it) } ?: AppResult.Success(items.toList())
+
+    override suspend fun updateSaved(
+        savedId: String,
+        title: String?,
+        category: String?,
+        topics: List<String>?,
+        influenceRecommendations: Boolean?,
+        userConfirmedTopics: Boolean?,
+    ): AppResult<SavedContentItem> {
+        nextError?.let { return AppResult.Error(it) }
+        val idx = items.indexOfFirst { it.savedId == savedId }
+        if (idx < 0) return AppResult.Error("Not found")
+        val updated = items[idx].copy(
+            title = title ?: items[idx].title,
+            category = category ?: items[idx].category,
+            topics = topics ?: items[idx].topics,
+            influenceRecommendations = influenceRecommendations ?: items[idx].influenceRecommendations,
+            userConfirmedTopics = userConfirmedTopics ?: items[idx].userConfirmedTopics,
+        )
+        items[idx] = updated
+        return AppResult.Success(updated)
+    }
+
+    override suspend fun deleteSaved(savedId: String): AppResult<Unit> {
+        nextError?.let { return AppResult.Error(it) }
+        items.removeAll { it.savedId == savedId }
         return AppResult.Success(Unit)
     }
 }

@@ -12,5 +12,7 @@ object SleepFlowRoutes {
     const val HOME = "home"
     const val SESSION_PLAYER = "session/player"
     const val HISTORY = "history"
+    const val LIBRARY = "library"
+    const val SHARE_INTAKE = "share/intake"
     const val SETTINGS = "settings"
 }

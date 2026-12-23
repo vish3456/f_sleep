@@ -18,12 +18,18 @@ import com.sleepflow.data.remote.dto.RecommendationRequestDto
 import com.sleepflow.data.remote.dto.RecommendedItemDto
 import com.sleepflow.data.remote.dto.RefreshTokenRequestDto
 import com.sleepflow.data.remote.dto.RegisterRequestDto
+import com.sleepflow.data.remote.dto.SavedContentCreateRequestDto
+import com.sleepflow.data.remote.dto.SavedContentDeleteResponseDto
+import com.sleepflow.data.remote.dto.SavedContentItemDto
+import com.sleepflow.data.remote.dto.SavedContentListResponseDto
+import com.sleepflow.data.remote.dto.SavedContentUpdateRequestDto
 import com.sleepflow.data.remote.dto.SessionCompleteRequestDto
 import com.sleepflow.data.remote.dto.SessionCreateRequestDto
 import com.sleepflow.data.remote.dto.SessionDetailResponseDto
 import com.sleepflow.data.remote.dto.SessionEventCreateRequestDto
 import com.sleepflow.data.remote.dto.SessionListResponseDto
 import com.sleepflow.data.remote.dto.SessionUpdateRequestDto
+import com.sleepflow.data.remote.dto.SharedContentCreateRequestDto
 import com.sleepflow.data.remote.dto.VoiceCommandRequestDto
 import com.sleepflow.data.remote.dto.VoiceCommandResponseDto
 import retrofit2.http.Body
@@ -112,4 +118,32 @@ interface SleepFlowApi {
         @Path("sessionId") sessionId: String,
         @Body request: SessionEventCreateRequestDto,
     )
+
+    @POST("content/shared")
+    suspend fun submitSharedContent(
+        @Body request: SharedContentCreateRequestDto,
+    ): SavedContentItemDto
+
+    @GET("content/saved")
+    suspend fun listSavedContent(
+        @Query("provider") provider: String? = null,
+        @Query("category") category: String? = null,
+        @Query("limit") limit: Int = 50,
+    ): SavedContentListResponseDto
+
+    @POST("content/saved")
+    suspend fun saveContentItem(
+        @Body request: SavedContentCreateRequestDto,
+    ): SavedContentItemDto
+
+    @PATCH("content/saved/{savedId}")
+    suspend fun updateSavedContent(
+        @Path("savedId") savedId: String,
+        @Body request: SavedContentUpdateRequestDto,
+    ): SavedContentItemDto
+
+    @DELETE("content/saved/{savedId}")
+    suspend fun deleteSavedContent(
+        @Path("savedId") savedId: String,
+    ): SavedContentDeleteResponseDto
 }

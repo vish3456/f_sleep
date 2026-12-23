@@ -10,6 +10,18 @@ from app.schemas.content import (
     ContentListResponse,
     ContentSearchRequest,
 )
+from app.schemas.shared_content import (
+    SavedContentCreateRequest,
+    SavedContentDeleteResponse,
+    SavedContentItemResponse,
+    SavedContentListResponse,
+    SavedContentUpdateRequest,
+    SharedContentCreateRequest,
+)
+from app.services.content.shared_content_service import (
+    SharedContentService,
+    get_shared_content_service,
+)
 from app.services.generation.generation_service import (
     GenerationService,
     get_generation_service,
@@ -49,6 +61,57 @@ async def search_content(
     service: GenerationService = Depends(get_generation_service),
 ) -> ContentListResponse:
     return await service.search_content(payload)
+
+
+# Register static /shared and /saved routes BEFORE /{content_id} so UUID path parsing never collides.
+@router.post("/shared", response_model=SavedContentItemResponse, status_code=201)
+async def ingest_shared_content(
+    payload: SharedContentCreateRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: SharedContentService = Depends(get_shared_content_service),
+) -> SavedContentItemResponse:
+    return await service.ingest_shared(current_user.user_id, payload)
+
+
+@router.get("/saved", response_model=SavedContentListResponse)
+async def list_saved_content(
+    provider: str | None = Query(default=None),
+    category: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=100),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: SharedContentService = Depends(get_shared_content_service),
+) -> SavedContentListResponse:
+    return await service.list_saved(
+        current_user.user_id, provider=provider, category=category, limit=limit
+    )
+
+
+@router.post("/saved", response_model=SavedContentItemResponse, status_code=201)
+async def save_content_item(
+    payload: SavedContentCreateRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: SharedContentService = Depends(get_shared_content_service),
+) -> SavedContentItemResponse:
+    return await service.save_item(current_user.user_id, payload)
+
+
+@router.patch("/saved/{saved_id}", response_model=SavedContentItemResponse)
+async def update_saved_content(
+    saved_id: UUID,
+    payload: SavedContentUpdateRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: SharedContentService = Depends(get_shared_content_service),
+) -> SavedContentItemResponse:
+    return await service.update_saved(current_user.user_id, saved_id, payload)
+
+
+@router.delete("/saved/{saved_id}", response_model=SavedContentDeleteResponse)
+async def delete_saved_content(
+    saved_id: UUID,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: SharedContentService = Depends(get_shared_content_service),
+) -> SavedContentDeleteResponse:
+    return await service.delete_saved(current_user.user_id, saved_id)
 
 
 @router.get("/{content_id}", response_model=ContentDetailResponse)

@@ -81,7 +81,8 @@ Copy `backend/.env.example` to `backend/.env`. Never commit `.env` or secrets. K
 - **Sprint 4 — Recommendation Engine, Curated Content & Hindi/Voice:** Complete (16 verified public-domain curated items in EN/HI, deterministic weighted scoring, `/api/v1/recommendations*`, `/api/v1/feedback`, Hindi `hi` support, **Deep Sleep** / **Calm** acoustic TTS tuning).
 - **Sprint 5 — Voice Interaction:** Complete (user-initiated `SpeechRecognizer` tap-to-talk with `en-IN`/`en-US`/`hi-IN`, multi-hypothesis `alternatives`, hybrid English/Hinglish/Hindi rule-based + validated LLM router, `POST`/`GET /api/v1/sessions/{session_id}/commands`, quick touch commands & text fallback).
 - **Sprint 6 — Media3 Playback, Sessions & Listening History:** Complete (`PlaybackService` with `Media3 ExoPlayer` + `MediaSessionService`, 60s gradual ease-out fade, `/api/v1/sessions` CRUD + idempotency + events, **Listening History** screen).
-- **Next — Phase 3 (Universal Spec):** Share-to-SleepFlow (`ACTION_SEND`) & Saved Content Library.
+- **Universal Phase 3 — Share-to-SleepFlow & Saved Content Library:** Complete (`saved_content` 15-collection schema, SSRF-safe URL normalization & oEmbed/OpenGraph metadata, `/api/v1/content/shared` + `/saved`, Android `ACTION_SEND` receiver, `ShareIntakeScreen` with explicit consent toggle, `SavedLibraryScreen`, and player **Save** chip).
+- **Next — Universal Phase 4:** User Interest Intelligence (`user_content_signals`, `user_interest_profiles`) & Semantic Retrieval.
 
 ## Product Guardrails
 - Inactivity is **not** proof of sleep.

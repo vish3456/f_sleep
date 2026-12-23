@@ -14,6 +14,7 @@ import com.sleepflow.fakes.FakeContentRepository
 import com.sleepflow.fakes.FakeNarrationEngine
 import com.sleepflow.fakes.FakeProfileRepository
 import com.sleepflow.fakes.FakeRecommendationRepository
+import com.sleepflow.fakes.FakeSavedContentRepository
 import com.sleepflow.fakes.FakeSessionRepository
 import com.sleepflow.fakes.FakeVoiceInputEngine
 import com.sleepflow.fakes.FakeVoiceRepository
@@ -52,6 +53,7 @@ class SessionPlayerViewModelTest {
         recRepo: FakeRecommendationRepository = FakeRecommendationRepository(),
         voiceRepo: FakeVoiceRepository = FakeVoiceRepository(),
         sessionRepo: FakeSessionRepository = FakeSessionRepository(),
+        savedRepo: FakeSavedContentRepository = FakeSavedContentRepository(),
         engine: FakeNarrationEngine = FakeNarrationEngine(),
         voiceEngine: FakeVoiceInputEngine = FakeVoiceInputEngine(),
     ) = SessionPlayerViewModel(
@@ -60,6 +62,7 @@ class SessionPlayerViewModelTest {
         recommendationRepository = recRepo,
         voiceRepository = voiceRepo,
         sessionRepository = sessionRepo,
+        savedContentRepository = savedRepo,
         narrationEngine = engine,
         voiceInputEngine = voiceEngine,
         startTimerLoop = false,
@@ -321,5 +324,18 @@ class SessionPlayerViewModelTest {
         advanceUntilIdle()
         assertEquals("completed", sessionRepo.completedStatus)
         assertTrue(vm.uiState.value.isSessionCompleted)
+    }
+
+    @Test
+    fun saveCurrentStory_persistsToSavedLibrary() = runTest {
+        val savedRepo = FakeSavedContentRepository()
+        val vm = createViewModel(savedRepo = savedRepo)
+        advanceUntilIdle()
+
+        vm.saveCurrentStory()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isCurrentStorySaved)
+        assertEquals(listOf("rec-1"), savedRepo.savedStoryIds)
     }
 }

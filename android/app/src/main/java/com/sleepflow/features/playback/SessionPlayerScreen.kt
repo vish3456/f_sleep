@@ -53,6 +53,7 @@ import com.sleepflow.domain.model.NarrationStyle
 import com.sleepflow.domain.repository.ContentRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import com.sleepflow.domain.repository.RecommendationRepository
+import com.sleepflow.domain.repository.SavedContentRepository
 import com.sleepflow.domain.repository.SessionRepository
 import com.sleepflow.domain.repository.VoiceRepository
 import com.sleepflow.features.voice.VoiceInputEngine
@@ -76,6 +77,7 @@ fun SessionPlayerRoute(
     recommendationRepository: RecommendationRepository,
     voiceRepository: VoiceRepository,
     sessionRepository: SessionRepository,
+    savedContentRepository: SavedContentRepository,
     narrationEngineFactory: () -> NarrationEngine,
     voiceInputEngineFactory: () -> VoiceInputEngine,
     onExitToHome: () -> Unit,
@@ -90,6 +92,7 @@ fun SessionPlayerRoute(
             recommendationRepository = recommendationRepository,
             voiceRepository = voiceRepository,
             sessionRepository = sessionRepository,
+            savedContentRepository = savedContentRepository,
             narrationEngine = engine,
             voiceInputEngine = voiceEngine,
         ),
@@ -145,6 +148,7 @@ fun SessionPlayerRoute(
         onAnotherStory = { viewModel.generateNextStory() },
         onLikeClick = viewModel::likeCurrentStory,
         onDislikeClick = viewModel::dislikeCurrentStory,
+        onSaveClick = viewModel::saveCurrentStory,
         onToggleTranscript = viewModel::toggleTranscript,
         onOpenVoiceSheet = viewModel::openVoiceSheet,
         onDismissVoiceSheet = viewModel::closeVoiceSheet,
@@ -173,6 +177,7 @@ fun SessionPlayerScreen(
     onAnotherStory: () -> Unit,
     onLikeClick: () -> Unit,
     onDislikeClick: () -> Unit,
+    onSaveClick: () -> Unit = {},
     onToggleTranscript: () -> Unit,
     onOpenVoiceSheet: () -> Unit = {},
     onDismissVoiceSheet: () -> Unit = {},
@@ -382,6 +387,11 @@ fun SessionPlayerScreen(
                             label = "Not for me",
                             selected = uiState.feedbackState == FeedbackType.DISLIKE,
                             onClick = onDislikeClick,
+                        )
+                        SleepFlowSelectableChip(
+                            label = if (uiState.isCurrentStorySaved) "Saved" else "Save",
+                            selected = uiState.isCurrentStorySaved,
+                            onClick = onSaveClick,
                         )
                     }
                     uiState.feedbackConfirmation?.let { msg ->

@@ -21,6 +21,7 @@ REQUIRED_COLLECTIONS: list[str] = [
     "content_sources",
     "content_items",
     "content_embeddings",
+    "saved_content",
     # Sessions
     "sleep_sessions",
     "session_queue",
@@ -45,6 +46,7 @@ USER_OWNED_COLLECTIONS: frozenset[str] = frozenset(
         "voice_commands",
         "generation_jobs",
         "generated_content",
+        "saved_content",
     }
 )
 
@@ -367,6 +369,54 @@ COLLECTION_VALIDATORS: dict[str, dict[str, Any]] = {
             "created_at": _DATE_SCHEMA,
         },
     ),
+    "saved_content": _validator(
+        [
+            "_id",
+            "user_id",
+            "provider",
+            "title",
+            "content_type",
+            "category",
+            "topics",
+            "language_code",
+            "bedtime_suitability",
+            "playback_capability",
+            "influence_recommendations",
+            "created_at",
+            "updated_at",
+        ],
+        {
+            "_id": _UUID_SCHEMA,
+            "user_id": _UUID_SCHEMA,
+            "provider": {"bsonType": "string", "minLength": 1, "maxLength": 64},
+            "provider_content_id": _NULLABLE_STR,
+            "external_url": _NULLABLE_STR,
+            "normalized_url": _NULLABLE_STR,
+            "title": {"bsonType": "string", "minLength": 1, "maxLength": 240},
+            "description": _NULLABLE_STR,
+            "creator": _NULLABLE_STR,
+            "thumbnail_url": _NULLABLE_STR,
+            "content_type": {
+                "enum": [
+                    "video", "audio", "podcast", "audiobook",
+                    "article", "post", "story", "fact", "meditation",
+                ]
+            },
+            "category": {"enum": CONTENT_CATEGORIES},
+            "topics": {"bsonType": "array", "items": {"bsonType": "string"}},
+            "language_code": {"bsonType": "string", "minLength": 2, "maxLength": 10},
+            "duration_seconds": {"bsonType": ["int", "null"], "minimum": 1},
+            "bedtime_suitability": {"enum": ["high", "medium", "low"]},
+            "suitability_note": _NULLABLE_STR,
+            "playback_capability": {"enum": ["native_audio", "external_handoff", "read_aloud"]},
+            "influence_recommendations": {"bsonType": "bool"},
+            "user_confirmed_topics": {"bsonType": "bool"},
+            "raw_shared_text": _NULLABLE_STR,
+            "provider_metadata": {"bsonType": "object"},
+            "created_at": _DATE_SCHEMA,
+            "updated_at": _DATE_SCHEMA,
+        },
+    ),
 }
 
 COLLECTION_INDEXES: dict[str, list[IndexModel]] = {
@@ -472,6 +522,18 @@ COLLECTION_INDEXES: dict[str, list[IndexModel]] = {
         IndexModel(
             [("user_id", ASCENDING), ("content_item_id", ASCENDING)],
             name="idx_generated_content_user_item",
+        ),
+    ],
+    "saved_content": [
+        IndexModel(
+            [("user_id", ASCENDING), ("created_at", DESCENDING)],
+            name="idx_saved_content_user_created",
+        ),
+        IndexModel(
+            [("user_id", ASCENDING), ("normalized_url", ASCENDING)],
+            unique=True,
+            partialFilterExpression={"normalized_url": {"$type": "string"}},
+            name="uniq_saved_content_user_url",
         ),
     ],
 }

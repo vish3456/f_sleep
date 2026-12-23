@@ -1,8 +1,11 @@
 package com.sleepflow.features.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -10,24 +13,46 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.sleepflow.core.common.AppContainer
+import com.sleepflow.domain.model.IncomingSharePayload
 import com.sleepflow.features.authentication.AuthRoute
 import com.sleepflow.features.history.HistoryRoute
 import com.sleepflow.features.home.HomeRoute
 import com.sleepflow.features.interests.InterestsRoute
+import com.sleepflow.features.library.SavedLibraryRoute
 import com.sleepflow.features.onboarding.NarrationPreferencesScreen
 import com.sleepflow.features.onboarding.OnboardingPreferencesViewModel
 import com.sleepflow.features.onboarding.SplashRoute
 import com.sleepflow.features.onboarding.WelcomeScreen
 import com.sleepflow.features.playback.SessionPlayerRoute
 import com.sleepflow.features.settings.SettingsRoute
+import com.sleepflow.features.sharing.ShareIntakeRoute
 import com.sleepflow.features.sleep.TimerConfigScreen
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 @Composable
-fun SleepFlowNavHost(container: AppContainer) {
+fun SleepFlowNavHost(
+    container: AppContainer,
+    pendingShareFlow: StateFlow<IncomingSharePayload?> = MutableStateFlow(null),
+    onShareConsumed: () -> Unit = {},
+) {
     val navController = rememberNavController()
     var homeRefreshKey by remember { mutableIntStateOf(0) }
+    var activeSharePayload by remember { mutableStateOf<IncomingSharePayload?>(null) }
+    var isAuthenticated by remember { mutableStateOf(false) }
+    val pendingShare by pendingShareFlow.collectAsState()
 
-    // Shared across Narration -> Timer steps during onboarding.
+    LaunchedEffect(pendingShare, isAuthenticated) {
+        val incoming = pendingShare
+        if (incoming != null && isAuthenticated) {
+            activeSharePayload = incoming
+            onShareConsumed()
+            navController.navigate(SleepFlowRoutes.SHARE_INTAKE) {
+                launchSingleTop = true
+            }
+        }
+    }
+
     val onboardingPrefsViewModel: OnboardingPreferencesViewModel = viewModel(
         factory = OnboardingPreferencesViewModel.Factory(container.profileRepository),
     )
@@ -41,16 +66,19 @@ fun SleepFlowNavHost(container: AppContainer) {
                 authRepository = container.authRepository,
                 profileRepository = container.profileRepository,
                 onNavigateWelcome = {
+                    isAuthenticated = false
                     navController.navigate(SleepFlowRoutes.WELCOME) {
                         popUpTo(SleepFlowRoutes.SPLASH) { inclusive = true }
                     }
                 },
                 onNavigateInterests = {
+                    isAuthenticated = true
                     navController.navigate(SleepFlowRoutes.INTERESTS_ONBOARDING) {
                         popUpTo(SleepFlowRoutes.SPLASH) { inclusive = true }
                     }
                 },
                 onNavigateHome = {
+                    isAuthenticated = true
                     navController.navigate(SleepFlowRoutes.HOME) {
                         popUpTo(SleepFlowRoutes.SPLASH) { inclusive = true }
                     }
@@ -72,6 +100,7 @@ fun SleepFlowNavHost(container: AppContainer) {
                 initialSignUpMode = true,
                 onBackClick = { navController.popBackStack() },
                 onAuthenticated = { onboardingCompleted ->
+                    isAuthenticated = true
                     val target = if (onboardingCompleted) {
                         SleepFlowRoutes.HOME
                     } else {
@@ -91,6 +120,7 @@ fun SleepFlowNavHost(container: AppContainer) {
                 initialSignUpMode = false,
                 onBackClick = { navController.popBackStack() },
                 onAuthenticated = { onboardingCompleted ->
+                    isAuthenticated = true
                     val target = if (onboardingCompleted) {
                         SleepFlowRoutes.HOME
                     } else {
@@ -139,6 +169,7 @@ fun SleepFlowNavHost(container: AppContainer) {
                 refreshKey = homeRefreshKey,
                 onStartNightClick = { navController.navigate(SleepFlowRoutes.SESSION_PLAYER) },
                 onEditInterestsClick = { navController.navigate(SleepFlowRoutes.INTERESTS_EDIT) },
+                onLibraryClick = { navController.navigate(SleepFlowRoutes.LIBRARY) },
                 onHistoryClick = { navController.navigate(SleepFlowRoutes.HISTORY) },
                 onSettingsClick = { navController.navigate(SleepFlowRoutes.SETTINGS) },
             )
@@ -151,6 +182,7 @@ fun SleepFlowNavHost(container: AppContainer) {
                 recommendationRepository = container.recommendationRepository,
                 voiceRepository = container.voiceRepository,
                 sessionRepository = container.sessionRepository,
+                savedContentRepository = container.savedContentRepository,
                 narrationEngineFactory = { container.createNarrationEngine() },
                 voiceInputEngineFactory = { container.createVoiceInputEngine() },
                 onExitToHome = { navController.popBackStack() },
@@ -162,6 +194,33 @@ fun SleepFlowNavHost(container: AppContainer) {
                 sessionRepository = container.sessionRepository,
                 onBackClick = { navController.popBackStack() },
             )
+        }
+
+        composable(SleepFlowRoutes.LIBRARY) {
+            SavedLibraryRoute(
+                savedContentRepository = container.savedContentRepository,
+                onBackClick = { navController.popBackStack() },
+            )
+        }
+
+        composable(SleepFlowRoutes.SHARE_INTAKE) {
+            val payload = activeSharePayload
+            if (payload != null) {
+                ShareIntakeRoute(
+                    savedContentRepository = container.savedContentRepository,
+                    payload = payload,
+                    onCancelClick = {
+                        activeSharePayload = null
+                        navController.popBackStack()
+                    },
+                    onConfirmed = {
+                        activeSharePayload = null
+                        navController.navigate(SleepFlowRoutes.LIBRARY) {
+                            popUpTo(SleepFlowRoutes.SHARE_INTAKE) { inclusive = true }
+                        }
+                    },
+                )
+            }
         }
 
         composable(SleepFlowRoutes.INTERESTS_EDIT) {
@@ -186,6 +245,8 @@ fun SleepFlowNavHost(container: AppContainer) {
                 },
                 onEditInterestsClick = { navController.navigate(SleepFlowRoutes.INTERESTS_EDIT) },
                 onSignedOut = {
+                    isAuthenticated = false
+                    activeSharePayload = null
                     navController.navigate(SleepFlowRoutes.WELCOME) {
                         popUpTo(0) { inclusive = true }
                     }
