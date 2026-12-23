@@ -16,7 +16,7 @@ val localProps = Properties().apply {
 val rawDebugApiBaseUrl = (
     project.findProperty("apiBaseUrl")?.toString()
         ?: localProps.getProperty("api.base.url")
-        ?: "http://10.0.2.2:8000/api/v1/"
+        ?: "https://f-sleep.onrender.com/api/v1/"
     ).trim()
 val debugApiBaseUrl = if (rawDebugApiBaseUrl.endsWith("/")) rawDebugApiBaseUrl else "$rawDebugApiBaseUrl/"
 
@@ -42,7 +42,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            buildConfigField("String", "API_BASE_URL", "\"https://api.sleepflow.app/api/v1/\"")
+            buildConfigField("String", "API_BASE_URL", "\"https://f-sleep.onrender.com/api/v1/\"")
         }
     }
 

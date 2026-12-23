@@ -48,9 +48,10 @@ copy .env.example .env
 pytest -v
 uvicorn app.main:app --reload
 ```
-- OpenAPI docs: `http://127.0.0.1:8000/docs`
-- Liveness probe: `http://127.0.0.1:8000/health`
-- Readiness probe: `http://127.0.0.1:8000/health/ready`
+- **Production Backend (Render):** `https://f-sleep.onrender.com` (API base: `https://f-sleep.onrender.com/api/v1/`)
+- OpenAPI docs: `http://127.0.0.1:8000/docs` (local) · `https://f-sleep.onrender.com/docs` (live)
+- Liveness probe: `http://127.0.0.1:8000/health` (local) · `https://f-sleep.onrender.com/health` (live)
+- Readiness probe: `http://127.0.0.1:8000/health/ready` (local) · `https://f-sleep.onrender.com/health/ready` (live)
 
 ## MongoDB Atlas Schema Bootstrap
 1. Set `MONGODB_URI`, `MONGODB_DB_NAME=sleepflow`, and a random 32+ char `JWT_SECRET_KEY` in `backend/.env`.
@@ -70,7 +71,7 @@ cd sleepflow-starter-kit/android
 # Set JAVA_HOME to Android Studio JBR (or JDK 17) and ANDROID_HOME to your Android SDK
 .\gradlew.bat testDebugUnitTest assembleDebug
 ```
-Debug builds target `http://10.0.2.2:8000/api/v1/` (Android emulator loopback to host FastAPI server).
+Both debug (default) and release builds target `https://f-sleep.onrender.com/api/v1/`. To point a debug build at a local backend instead, pass `-PapiBaseUrl=http://10.0.2.2:8000/api/v1/` or set `api.base.url` in `android/local.properties`.
 
 ## Configuration
 Copy `backend/.env.example` to `backend/.env`. Never commit `.env` or secrets. Keep `MONGODB_URI`, `JWT_SECRET_KEY`, and storage/AI credentials strictly on the backend.

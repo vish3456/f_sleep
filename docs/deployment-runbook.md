@@ -19,12 +19,12 @@ This runbook covers deploying the **SleepFlow FastAPI + MongoDB Atlas backend** 
 | Variable | Required | Notes |
 |---|---|---|
 | `APP_ENV` | Yes | `production` |
-| `CORS_ORIGINS` | Yes | Exact allowed HTTPS origins (comma-separated). |
+| `CORS_ORIGINS` | Yes | Exact allowed HTTPS origins (comma-separated), e.g. `https://f-sleep.onrender.com`. |
 | `MONGODB_URI` | Yes | Atlas SRV URI — backend-only, never expose to Android. |
 | `MONGODB_DB_NAME` | Yes | `sleepflow` |
 | `JWT_SECRET_KEY` | Yes | Random secret ≥ 32 chars (rotate via secret manager). |
 | `TOKEN_ENCRYPTION_KEY` | Recommended | Valid Fernet key (or ≥ 32 chars) for encrypting provider OAuth tokens in `connected_accounts`. |
-| `OAUTH_REDIRECT_BASE_URL` | Optional | Public HTTPS base URL for OAuth callbacks. |
+| `OAUTH_REDIRECT_BASE_URL` | Optional | Public HTTPS base URL for OAuth callbacks (`https://f-sleep.onrender.com`). |
 | `GEMINI_API_KEY` | Optional | Enables live Gemini story & voice-intent generation (falls back locally when `AI_ALLOW_LOCAL_FALLBACK=true`). |
 | `YOUTUBE_API_KEY` | Optional | Enables live YouTube Data API v3 search in Exhausted Mode. |
 | `YOUTUBE_CLIENT_ID` / `YOUTUBE_CLIENT_SECRET` | Optional | Enables official YouTube OAuth2 sign-in. |
@@ -45,12 +45,13 @@ gunicorn app.main:app \
   --bind 0.0.0.0:8000 \
   --timeout 60
 ```
-Verify probes after startup:
-- `GET /health` → `200 OK` (`{"status":"ok", ...}`)
-- `GET /health/ready` → `200 OK` (`mongodb_configured: true`, `auth_configured: true`, zero secrets leaked)
+Verify probes after startup (live deployment: `https://f-sleep.onrender.com`):
+- `GET https://f-sleep.onrender.com/health` → `200 OK` (`{"status":"ok", ...}`)
+- `GET https://f-sleep.onrender.com/health/ready` → `200 OK` (`mongodb_configured: true`, `auth_configured: true`, zero secrets leaked)
+- OpenAPI docs: `https://f-sleep.onrender.com/docs`
 
 ## 4. Android Release Build & Signing
-1. Set your production HTTPS API URL in [build.gradle.kts](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/android/app/build.gradle.kts) (`release.buildConfigField("String", "API_BASE_URL", ...)`).
+1. Production & default debug API base URL in [build.gradle.kts](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/android/app/build.gradle.kts) points to `https://f-sleep.onrender.com/api/v1/` (override locally via `-PapiBaseUrl=...` or `android/local.properties`).
 2. Configure a release keystore outside source control and pass signing properties via environment variables or CI secrets.
 3. Build and verify:
    ```powershell

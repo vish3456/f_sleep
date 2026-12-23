@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     app_env: str = "local"
     api_v1_prefix: str = "/api/v1"
     log_level: str = "INFO"
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "https://f-sleep.onrender.com,http://localhost:3000"
     request_timeout_seconds: int = 30
 
     # MongoDB Atlas configuration (backend-only; never expose URI to Android).
@@ -42,7 +42,7 @@ class Settings(BaseSettings):
 
     # Universal provider integrations (backend-only secrets; never expose to Android).
     token_encryption_key: str = ""
-    oauth_redirect_base_url: str = "http://127.0.0.1:8000"
+    oauth_redirect_base_url: str = "https://f-sleep.onrender.com"
     youtube_client_id: str = ""
     youtube_client_secret: str = ""
     youtube_api_key: str = ""

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep midnight navy sky gradient -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="54"
+                android:startY="0"
+                android:endX="54"
+                android:endY="108"
+                android:type="linear">
+                <item android:color="#FF070A16" android:offset="0.0" />
+                <item android:color="#FF111732" android:offset="0.58" />
+                <item android:color="#FF1B234A" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft ambient lavender halo behind the moon -->
+    <path android:pathData="M54,48m-42,0a42,42 0 1,0 84,0a42,42 0 1,0 -84,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="48"
+                android:gradientRadius="42"
+                android:type="radial">
+                <item android:color="#4D6E5CE6" android:offset="0.0" />
+                <item android:color="#1F4C3FA8" android:offset="0.55" />
+                <item android:color="#00111732" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle distant night stars -->
+    <path
+        android:fillColor="#66C4BCFF"
+        android:pathData="M24,29m-1.3,0a1.3,1.3 0 1,0 2.6,0a1.3,1.3 0 1,0 -2.6,0" />
+    <path
+        android:fillColor="#55E4DFFF"
+        android:pathData="M82,25m-1.1,0a1.1,1.1 0 1,0 2.2,0a1.1,1.1 0 1,0 -2.2,0" />
+    <path
+        android:fillColor="#44C4BCFF"
+        android:pathData="M22,60m-1.0,0a1.0,1.0 0 1,0 2.0,0a1.0,1.0 0 1,0 -2.0,0" />
+    <path
+        android:fillColor="#55C4BCFF"
+        android:pathData="M86,62m-1.2,0a1.2,1.2 0 1,0 2.4,0a1.2,1.2 0 1,0 -2.4,0" />
+</vector>
