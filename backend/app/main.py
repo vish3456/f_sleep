@@ -104,6 +104,11 @@ async def request_id_middleware(request: Request, call_next) -> Response:
 register_exception_handlers(app)
 
 
+@app.get("/", include_in_schema=False)
+async def root() -> dict[str, str]:
+    return {"service": "sleepflow-api", "status": "ok", "docs": "/docs", "health": "/health"}
+
+
 @app.get("/health", response_model=HealthResponse, tags=["system"])
 async def health() -> HealthResponse:
     return HealthResponse(

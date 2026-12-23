@@ -1,6 +1,7 @@
 import logging
 from typing import Any
 
+import certifi
 from pymongo import AsyncMongoClient
 
 from app.core.config import Settings, settings
@@ -38,6 +39,7 @@ class DatabaseConnectionManager:
         self._client = AsyncMongoClient(
             self._settings.mongodb_uri,
             serverSelectionTimeoutMS=self._settings.mongodb_timeout_ms,
+            tlsCAFile=certifi.where(),
         )
         self._db = self._client[self._settings.mongodb_db_name]
         logger.info("MongoDB client initialized for database '%s'.", self._settings.mongodb_db_name)
