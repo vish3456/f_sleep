@@ -11,6 +11,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.sleepflow.core.common.AppContainer
 import com.sleepflow.features.authentication.AuthRoute
+import com.sleepflow.features.history.HistoryRoute
 import com.sleepflow.features.home.HomeRoute
 import com.sleepflow.features.interests.InterestsRoute
 import com.sleepflow.features.onboarding.NarrationPreferencesScreen
@@ -138,6 +139,7 @@ fun SleepFlowNavHost(container: AppContainer) {
                 refreshKey = homeRefreshKey,
                 onStartNightClick = { navController.navigate(SleepFlowRoutes.SESSION_PLAYER) },
                 onEditInterestsClick = { navController.navigate(SleepFlowRoutes.INTERESTS_EDIT) },
+                onHistoryClick = { navController.navigate(SleepFlowRoutes.HISTORY) },
                 onSettingsClick = { navController.navigate(SleepFlowRoutes.SETTINGS) },
             )
         }
@@ -148,9 +150,17 @@ fun SleepFlowNavHost(container: AppContainer) {
                 contentRepository = container.contentRepository,
                 recommendationRepository = container.recommendationRepository,
                 voiceRepository = container.voiceRepository,
+                sessionRepository = container.sessionRepository,
                 narrationEngineFactory = { container.createNarrationEngine() },
                 voiceInputEngineFactory = { container.createVoiceInputEngine() },
                 onExitToHome = { navController.popBackStack() },
+            )
+        }
+
+        composable(SleepFlowRoutes.HISTORY) {
+            HistoryRoute(
+                sessionRepository = container.sessionRepository,
+                onBackClick = { navController.popBackStack() },
             )
         }
 

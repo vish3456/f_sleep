@@ -8,5 +8,6 @@ interface VoiceRepository {
         sessionId: String,
         transcript: String,
         languageCode: String? = null,
+        alternatives: List<String> = emptyList(),
     ): AppResult<VoiceCommandResult>
 }

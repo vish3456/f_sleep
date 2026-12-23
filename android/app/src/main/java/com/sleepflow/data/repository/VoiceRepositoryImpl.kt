@@ -18,11 +18,13 @@ class VoiceRepositoryImpl(
         sessionId: String,
         transcript: String,
         languageCode: String?,
+        alternatives: List<String>,
     ): AppResult<VoiceCommandResult> = withSingleRefresh {
         api.submitVoiceCommand(
             sessionId = sessionId,
             request = VoiceCommandRequestDto(
                 transcript = transcript.trim(),
+                alternatives = alternatives.map { it.trim() }.filter { it.isNotEmpty() }.take(5),
                 languageCode = languageCode,
             ),
         ).toDomain()

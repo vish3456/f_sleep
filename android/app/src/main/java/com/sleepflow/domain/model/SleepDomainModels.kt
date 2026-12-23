@@ -158,6 +158,17 @@ data class VoiceCommandResult(
     val assistantMessage: String = "",
 )
 
+data class SleepSessionSummary(
+    val sessionId: String,
+    val status: String,
+    val currentStage: SessionStage = SessionStage.BEGINNING,
+    val startedAt: String,
+    val endedAt: String? = null,
+    val configuredDurationMinutes: Int,
+    val contentMode: String = "hybrid",
+    val itemsPlayedCount: Int = 0,
+)
+
 data class RecommendedStory(
     val content: ContentItem,
     val chunks: List<ContentChunk>,

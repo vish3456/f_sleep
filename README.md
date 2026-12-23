@@ -77,9 +77,11 @@ Copy `backend/.env.example` to `backend/.env`. Never commit `.env` or secrets. K
 ## Sprint Status
 - **Sprint 1 — Foundation:** Complete (MongoDB Atlas schema, JWT/Argon2id helpers, `StorageProvider`, Midnight Minimal design system, Gradle 8.13 wrapper).
 - **Sprint 2 — Onboarding, Auth & Personalization:** Complete (`/api/v1/auth/*`, MongoDB-backed `/api/v1/profile*` with `DELETE /api/v1/profile`, Android Splash → Welcome → Auth → Interests → Narration → Timer → Home → Settings flow).
-- **Sprint 3 — AI Content Generation & Narration:** Complete (`GeminiAIProvider` using `gemini-3.5-flash-lite` + `LocalCalmAIProvider` 33-story fallback, safety checks, `/api/v1/content/*`, Android `TextToSpeech` `SessionPlayerScreen`).
-- **Sprint 4 — Recommendation Engine & Curated Content:** Complete (verified public-domain curated seed, deterministic weighted scoring, `/api/v1/recommendations*`, `/api/v1/feedback` interest evolution, Android personalized queue + attribution + Like/Not for me + Up Next).
-- **Next — Sprint 5:** Voice Interaction (`SpeechRecognizer` + hybrid intent router).
+- **Sprint 3 — AI Content Generation & Narration:** Complete (`GeminiAIProvider` using `gemini-3.5-flash-lite` + `LocalCalmAIProvider` 66-story EN/HI fallback, long-form 5–9 chapter prompts, safety checks, `/api/v1/content/*`, Android `TextToSpeech` `SessionPlayerScreen`).
+- **Sprint 4 — Recommendation Engine, Curated Content & Hindi/Voice:** Complete (16 verified public-domain curated items in EN/HI, deterministic weighted scoring, `/api/v1/recommendations*`, `/api/v1/feedback`, Hindi `hi` support, **Deep Sleep** / **Calm** acoustic TTS tuning).
+- **Sprint 5 — Voice Interaction:** Complete (user-initiated `SpeechRecognizer` tap-to-talk with `en-IN`/`en-US`/`hi-IN`, multi-hypothesis `alternatives`, hybrid English/Hinglish/Hindi rule-based + validated LLM router, `POST`/`GET /api/v1/sessions/{session_id}/commands`, quick touch commands & text fallback).
+- **Sprint 6 — Media3 Playback, Sessions & Listening History:** Complete (`PlaybackService` with `Media3 ExoPlayer` + `MediaSessionService`, 60s gradual ease-out fade, `/api/v1/sessions` CRUD + idempotency + events, **Listening History** screen).
+- **Next — Phase 3 (Universal Spec):** Share-to-SleepFlow (`ACTION_SEND`) & Saved Content Library.
 
 ## Product Guardrails
 - Inactivity is **not** proof of sleep.

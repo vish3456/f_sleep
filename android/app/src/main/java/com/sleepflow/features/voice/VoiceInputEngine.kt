@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.util.Locale
 
 data class VoiceInputState(
     val isAvailable: Boolean = true,
@@ -27,7 +28,10 @@ data class VoiceInputState(
  */
 interface VoiceInputEngine {
     val state: StateFlow<VoiceInputState>
-    fun startListening(languageCode: String, onTranscript: (String) -> Unit)
+    fun startListening(
+        languageCode: String,
+        onTranscript: (primary: String, alternatives: List<String>) -> Unit,
+    )
     fun stopListening()
     fun destroy()
 }
@@ -41,7 +45,7 @@ class AndroidSpeechRecognizerEngine(context: Context) : VoiceInputEngine {
     override val state: StateFlow<VoiceInputState> = _state.asStateFlow()
 
     private var recognizer: SpeechRecognizer? = null
-    private var transcriptCallback: ((String) -> Unit)? = null
+    private var transcriptCallback: ((String, List<String>) -> Unit)? = null
 
     private fun ensureRecognizer(): SpeechRecognizer? {
         if (!available) return null
@@ -83,26 +87,29 @@ class AndroidSpeechRecognizerEngine(context: Context) : VoiceInputEngine {
                         }
 
                         override fun onResults(results: Bundle?) {
-                            val text = results
+                            val matches = results
                                 ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                                ?.firstOrNull()
-                                ?.trim()
+                                ?.map { it.trim() }
+                                ?.filter { it.isNotEmpty() }
+                                ?.distinct()
                                 .orEmpty()
+                            val primary = matches.firstOrNull().orEmpty()
+                            val alternatives = matches.drop(1).take(4)
                             val cb = transcriptCallback
                             transcriptCallback = null
                             _state.update {
                                 it.copy(
                                     isListening = false,
-                                    partialTranscript = text,
-                                    errorMessage = if (text.isEmpty()) {
+                                    partialTranscript = primary,
+                                    errorMessage = if (primary.isEmpty()) {
                                         "Didn't catch that. Tap to speak again."
                                     } else {
                                         null
                                     },
                                 )
                             }
-                            if (text.isNotEmpty()) {
-                                cb?.invoke(text)
+                            if (primary.isNotEmpty()) {
+                                cb?.invoke(primary, alternatives)
                             }
                         }
 
@@ -124,7 +131,22 @@ class AndroidSpeechRecognizerEngine(context: Context) : VoiceInputEngine {
         return recognizer
     }
 
-    override fun startListening(languageCode: String, onTranscript: (String) -> Unit) {
+    private fun resolveRecognitionLocale(languageCode: String): String =
+        when (AppLanguage.fromCode(languageCode)) {
+            AppLanguage.HINDI -> "hi-IN"
+            AppLanguage.ENGLISH -> {
+                if (Locale.getDefault().country.equals("IN", ignoreCase = true)) {
+                    "en-IN"
+                } else {
+                    "en-US"
+                }
+            }
+        }
+
+    override fun startListening(
+        languageCode: String,
+        onTranscript: (primary: String, alternatives: List<String>) -> Unit,
+    ) {
         mainHandler.post {
             if (!available) {
                 _state.update {
@@ -137,17 +159,20 @@ class AndroidSpeechRecognizerEngine(context: Context) : VoiceInputEngine {
                 return@post
             }
             val rec = ensureRecognizer() ?: return@post
+            try {
+                rec.cancel()
+            } catch (_: Exception) {
+            }
             transcriptCallback = onTranscript
 
-            val localeTag = when (AppLanguage.fromCode(languageCode)) {
-                AppLanguage.HINDI -> "hi-IN"
-                AppLanguage.ENGLISH -> "en-US"
-            }
+            val localeTag = resolveRecognitionLocale(languageCode)
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeTag)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
             }
             _state.update {
                 it.copy(isListening = true, partialTranscript = "", errorMessage = null)

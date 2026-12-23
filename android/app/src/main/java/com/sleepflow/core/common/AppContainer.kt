@@ -8,11 +8,13 @@ import com.sleepflow.data.repository.AuthRepositoryImpl
 import com.sleepflow.data.repository.ContentRepositoryImpl
 import com.sleepflow.data.repository.ProfileRepositoryImpl
 import com.sleepflow.data.repository.RecommendationRepositoryImpl
+import com.sleepflow.data.repository.SessionRepositoryImpl
 import com.sleepflow.data.repository.VoiceRepositoryImpl
 import com.sleepflow.domain.repository.AuthRepository
 import com.sleepflow.domain.repository.ContentRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import com.sleepflow.domain.repository.RecommendationRepository
+import com.sleepflow.domain.repository.SessionRepository
 import com.sleepflow.domain.repository.VoiceRepository
 import com.sleepflow.features.playback.AndroidTtsNarrationEngine
 import com.sleepflow.features.playback.NarrationEngine
@@ -41,6 +43,10 @@ class AppContainer(context: Context) {
         authRepository = authRepository,
     )
     val voiceRepository: VoiceRepository = VoiceRepositoryImpl(
+        api = api,
+        authRepository = authRepository,
+    )
+    val sessionRepository: SessionRepository = SessionRepositoryImpl(
         api = api,
         authRepository = authRepository,
     )

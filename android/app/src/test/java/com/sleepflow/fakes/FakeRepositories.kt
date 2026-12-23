@@ -12,12 +12,14 @@ import com.sleepflow.domain.model.NarrationStyle
 import com.sleepflow.domain.model.ProfileUpdate
 import com.sleepflow.domain.model.RecommendedStory
 import com.sleepflow.domain.model.SessionStage
+import com.sleepflow.domain.model.SleepSessionSummary
 import com.sleepflow.domain.model.UserProfile
 import com.sleepflow.domain.model.VoiceCommandResult
 import com.sleepflow.domain.repository.AuthRepository
 import com.sleepflow.domain.repository.ContentRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import com.sleepflow.domain.repository.RecommendationRepository
+import com.sleepflow.domain.repository.SessionRepository
 import com.sleepflow.domain.repository.VoiceRepository
 import com.sleepflow.features.playback.NarrationEngine
 import com.sleepflow.features.playback.NarrationState
@@ -170,6 +172,8 @@ class FakeNarrationEngine : NarrationEngine {
     var lastLanguageCode: String? = null
     var lastStyle: NarrationStyle? = null
     var lastStage: SessionStage? = null
+    var lastMediaTitle: String? = null
+    var lastFadeVolume: Float = 1.0f
     var stopCount = 0
     var shutdownCalled = false
     private var lastOnCompleted: (() -> Unit)? = null
@@ -181,18 +185,24 @@ class FakeNarrationEngine : NarrationEngine {
         languageCode: String,
         style: NarrationStyle,
         stage: SessionStage,
+        mediaTitle: String?,
         onCompleted: () -> Unit,
     ) {
         spokenTexts.add(text)
         lastLanguageCode = languageCode
         lastStyle = style
         lastStage = stage
+        lastMediaTitle = mediaTitle
         lastOnCompleted = onCompleted
         _state.value = NarrationState(
             isReady = true,
             isSpeaking = true,
             activeLanguageCode = languageCode,
         )
+    }
+
+    override fun setFadeVolume(multiplier: Float) {
+        lastFadeVolume = multiplier
     }
 
     fun triggerComplete() {
@@ -298,13 +308,16 @@ class FakeVoiceRepository(
     },
 ) : VoiceRepository {
     val submittedTranscripts = mutableListOf<String>()
+    val submittedAlternatives = mutableListOf<List<String>>()
 
     override suspend fun submitCommand(
         sessionId: String,
         transcript: String,
         languageCode: String?,
+        alternatives: List<String>,
     ): AppResult<VoiceCommandResult> {
         submittedTranscripts.add(transcript)
+        submittedAlternatives.add(alternatives)
         return responder(transcript)
     }
 }
@@ -316,19 +329,22 @@ class FakeVoiceInputEngine : VoiceInputEngine {
     var startListeningCalls = 0
     var stopListeningCalls = 0
     var destroyCalled = false
-    private var lastCallback: ((String) -> Unit)? = null
+    private var lastCallback: ((String, List<String>) -> Unit)? = null
 
-    override fun startListening(languageCode: String, onTranscript: (String) -> Unit) {
+    override fun startListening(
+        languageCode: String,
+        onTranscript: (primary: String, alternatives: List<String>) -> Unit,
+    ) {
         startListeningCalls += 1
         lastCallback = onTranscript
         _state.value = VoiceInputState(isAvailable = true, isListening = true)
     }
 
-    fun emitTranscript(text: String) {
+    fun emitTranscript(text: String, alternatives: List<String> = emptyList()) {
         val cb = lastCallback
         lastCallback = null
         _state.value = VoiceInputState(isAvailable = true, isListening = false, partialTranscript = text)
-        cb?.invoke(text)
+        cb?.invoke(text, alternatives)
     }
 
     override fun stopListening() {
@@ -339,5 +355,71 @@ class FakeVoiceInputEngine : VoiceInputEngine {
     override fun destroy() {
         destroyCalled = true
         stopListening()
+    }
+}
+
+class FakeSessionRepository(
+    var sessions: List<SleepSessionSummary> = listOf(
+        SleepSessionSummary(
+            sessionId = "sess-1",
+            status = "completed",
+            currentStage = SessionStage.FINAL,
+            startedAt = "2026-12-22T22:30:00Z",
+            endedAt = "2026-12-22T23:15:00Z",
+            configuredDurationMinutes = 45,
+            contentMode = "hybrid",
+            itemsPlayedCount = 2,
+        ),
+    ),
+    var nextError: String? = null,
+) : SessionRepository {
+    var createdCount = 0
+    var completedStatus: String? = null
+    val recordedEvents = mutableListOf<String>()
+
+    override suspend fun createSession(
+        configuredDurationMinutes: Int,
+        contentMode: ContentMode?,
+        idempotencyKey: String?,
+    ): AppResult<SleepSessionSummary> {
+        nextError?.let { return AppResult.Error(it) }
+        createdCount += 1
+        return AppResult.Success(
+            SleepSessionSummary(
+                sessionId = "sess-active-1",
+                status = "active",
+                startedAt = "2026-12-23T22:00:00Z",
+                configuredDurationMinutes = configuredDurationMinutes,
+                contentMode = contentMode?.key ?: "hybrid",
+            ),
+        )
+    }
+
+    override suspend fun listSessions(limit: Int): AppResult<List<SleepSessionSummary>> =
+        nextError?.let { AppResult.Error(it) } ?: AppResult.Success(sessions)
+
+    override suspend fun updateSession(
+        sessionId: String,
+        configuredDurationMinutes: Int?,
+        currentStage: SessionStage?,
+    ): AppResult<SleepSessionSummary> =
+        AppResult.Success(sessions.first())
+
+    override suspend fun completeSession(
+        sessionId: String,
+        completionStatus: String,
+        reason: String?,
+    ): AppResult<SleepSessionSummary> {
+        completedStatus = completionStatus
+        return AppResult.Success(sessions.first().copy(status = completionStatus))
+    }
+
+    override suspend fun recordEvent(
+        sessionId: String,
+        eventType: String,
+        contentId: String?,
+    ): AppResult<Unit> {
+        recordedEvents.add(eventType)
+        return AppResult.Success(Unit)
     }
 }

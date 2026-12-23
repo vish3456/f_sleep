@@ -12,6 +12,7 @@ import kotlinx.serialization.json.intOrNull
 @Serializable
 data class VoiceCommandRequestDto(
     val transcript: String,
+    val alternatives: List<String> = emptyList(),
     @SerialName("language_code") val languageCode: String? = null,
 )
 

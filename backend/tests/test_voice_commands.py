@@ -74,13 +74,27 @@ def test_rule_based_english_and_hindi_commands_bypass_llm(monkeypatch):
     try:
         cases = [
             ("Tell me a mystery story", "change_topic", {"category": "mystery"}),
+            ("Tell me a story about forests", "change_topic", {"category": "nature_and_wildlife", "topic": "forests"}),
             ("Tell me something about space", "change_topic", {"category": "space_and_astronomy"}),
             ("Make it calmer", "calmer", {}),
+            ("make it karma", "calmer", {}),
+            ("calm", "calmer", {}),
+            ("next", "next_story", {}),
+            ("slow", "slower", {}),
+            ("hindi", "change_language", {"language_code": "hi"}),
+            ("hindi me", "change_language", {"language_code": "hi"}),
+            ("space", "change_topic", {"category": "space_and_astronomy"}),
+            ("agli kahani", "next_story", {}),
+            ("koi kahani sunao", "next_story", {}),
+            ("band karo", "stop", {}),
             ("Set timer to 20 minutes", "shorter", {"duration_minutes": 20}),
             ("Add 10 minutes", "longer", {"add_minutes": 10}),
             ("Switch to Hindi", "change_language", {"language_code": "hi"}),
             ("Stop everything", "stop", {}),
             ("अगली कहानी", "next_story", {}),
+            ("नेक्स्ट", "next_story", {}),
+            ("स्टॉप", "stop", {}),
+            ("मेक इट कामर", "calmer", {}),
             ("अंतरिक्ष की कहानी", "change_topic", {"category": "space_and_astronomy"}),
             ("और शांत", "calmer", {}),
             ("दोहराओ", "repeat", {}),
@@ -163,6 +177,37 @@ def test_llm_fallback_sanitizes_parameters_and_handles_provider_failure(monkeypa
         assert body2["routing_mode"] == "fallback"
         assert body2["detected_intent"] == "unknown"
         assert body2["execution_status"] == "ignored"
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_alternatives_and_llm_synonym_aliases(monkeypatch):
+    llm_alias = _StubIntentProvider(
+        response={"intent": "slow_down", "parameters": {}}
+    )
+    client, headers1, _, _, provider = _setup(monkeypatch, ai_provider=llm_alias)
+    sid = str(uuid4())
+    try:
+        # Primary is gibberish, alternative matches rule router -> handled without LLM call
+        alt_res = client.post(
+            f"/api/v1/sessions/{sid}/commands",
+            headers=headers1,
+            json={"transcript": "blah blah", "alternatives": ["make it calmer"]},
+        )
+        assert alt_res.status_code == 200
+        assert alt_res.json()["detected_intent"] == "calmer"
+        assert alt_res.json()["routing_mode"] == "rule_based"
+        assert provider.calls == []
+
+        # LLM synonym alias "slow_down" maps cleanly to "slower"
+        syn_res = client.post(
+            f"/api/v1/sessions/{sid}/commands",
+            headers=headers1,
+            json={"transcript": "maybe ease off that hurried cadence"},
+        )
+        assert syn_res.status_code == 200
+        assert syn_res.json()["routing_mode"] == "llm"
+        assert syn_res.json()["detected_intent"] == "slower"
     finally:
         app.dependency_overrides.clear()
 

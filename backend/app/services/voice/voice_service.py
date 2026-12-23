@@ -115,14 +115,25 @@ class VoiceService:
         language_code = payload.language_code or settings_doc.get("language_code", "en")
 
         match = route_rule_based(payload.transcript)
+        if match is None and payload.alternatives:
+            for alt in payload.alternatives:
+                alt_match = route_rule_based(alt)
+                if alt_match is not None:
+                    match = alt_match
+                    break
+
         if match is not None:
             intent = match.intent
             params = match.parameters
             routing_mode = RoutingMode.RULE_BASED
             confidence: float | None = match.confidence
         else:
+            llm_input = payload.transcript
+            if payload.alternatives:
+                alts = " | ".join(payload.alternatives[:4])
+                llm_input = f"Transcript: {payload.transcript} | Alternatives: {alts}"
             try:
-                raw_llm = await self._ai_provider.classify_intent(payload.transcript)
+                raw_llm = await self._ai_provider.classify_intent(llm_input)
                 intent, params = validate_llm_intent(raw_llm)
                 if intent == VoiceIntent.UNKNOWN:
                     routing_mode = RoutingMode.FALLBACK
@@ -136,6 +147,15 @@ class VoiceService:
                 params = {}
                 routing_mode = RoutingMode.FALLBACK
                 confidence = 0.0
+
+        logger.info(
+            "Voice command session=%s mode=%s intent=%s transcript=%r params=%s",
+            session_id,
+            routing_mode.value,
+            intent.value,
+            payload.transcript,
+            params,
+        )
 
         execution_status = (
             ExecutionStatus.EXECUTED if intent != VoiceIntent.UNKNOWN else ExecutionStatus.IGNORED

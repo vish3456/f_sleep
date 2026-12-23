@@ -106,6 +106,21 @@ All endpoints require `Authorization: Bearer <access-jwt>`.
 
 ---
 
+## Sleep Session Endpoints (`/api/v1/sessions`) — Implemented (Sprint 6)
+
+All session endpoints require `Authorization: Bearer <access-jwt>` and isolate data per user via `UserScopedRepository`.
+
+| Method | Path | Summary |
+|---|---|---|
+| `POST` | `/api/v1/sessions` | Creates a sleep session (`201 Created`; supports `Idempotency-Key` header), optional initial queue items, and `"session_started"` event. |
+| `GET` | `/api/v1/sessions` | Lists user's previous sessions (newest first) with `items_played_count`. |
+| `GET` | `/api/v1/sessions/{session_id}` | Returns session summary, enriched queue items, and recent events. |
+| `PATCH` | `/api/v1/sessions/{session_id}` | Updates configured timer, adaptive stage, or active/interrupted state. |
+| `POST` | `/api/v1/sessions/{session_id}/complete` | Idempotently marks session `completed` or `stopped` with UTC `ended_at`. |
+| `POST` | `/api/v1/sessions/{session_id}/events` | Records playback/timer events (`201 Created`) and syncs `session_queue` item statuses (`item_started`, `item_completed`, `item_skipped`, `item_failed`). |
+
+---
+
 ## Voice Command Endpoints (`/api/v1/sessions/{session_id}/commands`) — Implemented (Sprint 5)
 
 All voice endpoints require `Authorization: Bearer <access-jwt>` and store **only** transcripts, validated intents, parameters, routing mode, confidence, and execution status in `voice_commands` (`additionalProperties: false`; zero raw audio retained).

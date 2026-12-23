@@ -199,8 +199,13 @@ class GeminiAIProvider(AIProvider):
                 "parts": [
                     {
                         "text": (
-                            "Classify the English or Hindi bedtime voice command into strict JSON: "
+                            "Classify the English, Hinglish, or Hindi bedtime voice command into strict JSON: "
                             '{"intent": string, "parameters": object}. '
+                            "Users may speak casually or have speech-to-text typos/phonetic errors "
+                            "(e.g. 'make it karma' -> calmer, 'agli kahani' -> next_story, "
+                            "'koi kahani sunao' -> next_story, 'hindi me bolo' -> change_language hi). "
+                            "Map any topic, mood, or bedtime story request to change_topic, calmer, or next_story "
+                            "instead of unknown. "
                             "Allowed intents: start_night, pause, stop, next_story, previous_chunk, "
                             "repeat, shorter, longer, calmer, slower, faster, change_language, "
                             "change_topic, unknown. "
@@ -214,7 +219,11 @@ class GeminiAIProvider(AIProvider):
                 ]
             },
             "contents": [{"role": "user", "parts": [{"text": transcript}]}],
-            "generationConfig": {"temperature": 0.0, "responseMimeType": "application/json"},
+            "generationConfig": {
+                "temperature": 0.0,
+                "maxOutputTokens": 256,
+                "responseMimeType": "application/json",
+            },
         }
         raw_response, _ = await self._post_json(payload)
         try:

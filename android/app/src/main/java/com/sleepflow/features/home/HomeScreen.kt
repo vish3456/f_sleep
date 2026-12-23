@@ -39,6 +39,7 @@ fun HomeRoute(
     refreshKey: Int,
     onStartNightClick: () -> Unit,
     onEditInterestsClick: () -> Unit,
+    onHistoryClick: () -> Unit = {},
     onSettingsClick: () -> Unit,
 ) {
     val viewModel: HomeViewModel = viewModel(
@@ -55,6 +56,7 @@ fun HomeRoute(
         onStartNightClick = onStartNightClick,
         onRetryClick = viewModel::refreshProfile,
         onEditInterestsClick = onEditInterestsClick,
+        onHistoryClick = onHistoryClick,
         onSettingsClick = onSettingsClick,
     )
 }
@@ -65,6 +67,7 @@ fun HomeScreen(
     onStartNightClick: () -> Unit,
     onRetryClick: () -> Unit,
     onEditInterestsClick: () -> Unit,
+    onHistoryClick: () -> Unit = {},
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -152,6 +155,11 @@ fun HomeScreen(
                 SleepFlowSecondaryButton(
                     text = "Interests",
                     onClick = onEditInterestsClick,
+                    modifier = Modifier.weight(1f),
+                )
+                SleepFlowSecondaryButton(
+                    text = "History",
+                    onClick = onHistoryClick,
                     modifier = Modifier.weight(1f),
                 )
                 SleepFlowSecondaryButton(

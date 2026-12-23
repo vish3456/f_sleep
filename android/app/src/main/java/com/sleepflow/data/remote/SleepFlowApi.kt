@@ -18,11 +18,18 @@ import com.sleepflow.data.remote.dto.RecommendationRequestDto
 import com.sleepflow.data.remote.dto.RecommendedItemDto
 import com.sleepflow.data.remote.dto.RefreshTokenRequestDto
 import com.sleepflow.data.remote.dto.RegisterRequestDto
+import com.sleepflow.data.remote.dto.SessionCompleteRequestDto
+import com.sleepflow.data.remote.dto.SessionCreateRequestDto
+import com.sleepflow.data.remote.dto.SessionDetailResponseDto
+import com.sleepflow.data.remote.dto.SessionEventCreateRequestDto
+import com.sleepflow.data.remote.dto.SessionListResponseDto
+import com.sleepflow.data.remote.dto.SessionUpdateRequestDto
 import com.sleepflow.data.remote.dto.VoiceCommandRequestDto
 import com.sleepflow.data.remote.dto.VoiceCommandResponseDto
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
@@ -78,4 +85,31 @@ interface SleepFlowApi {
         @Path("sessionId") sessionId: String,
         @Body request: VoiceCommandRequestDto,
     ): VoiceCommandResponseDto
+
+    @POST("sessions")
+    suspend fun createSession(
+        @Body request: SessionCreateRequestDto,
+        @Header("Idempotency-Key") idempotencyKey: String? = null,
+    ): SessionDetailResponseDto
+
+    @GET("sessions")
+    suspend fun listSessions(@Query("limit") limit: Int = 20): SessionListResponseDto
+
+    @PATCH("sessions/{sessionId}")
+    suspend fun updateSession(
+        @Path("sessionId") sessionId: String,
+        @Body request: SessionUpdateRequestDto,
+    ): SessionDetailResponseDto
+
+    @POST("sessions/{sessionId}/complete")
+    suspend fun completeSession(
+        @Path("sessionId") sessionId: String,
+        @Body request: SessionCompleteRequestDto,
+    ): SessionDetailResponseDto
+
+    @POST("sessions/{sessionId}/events")
+    suspend fun recordSessionEvent(
+        @Path("sessionId") sessionId: String,
+        @Body request: SessionEventCreateRequestDto,
+    )
 }

@@ -14,6 +14,7 @@ import com.sleepflow.fakes.FakeContentRepository
 import com.sleepflow.fakes.FakeNarrationEngine
 import com.sleepflow.fakes.FakeProfileRepository
 import com.sleepflow.fakes.FakeRecommendationRepository
+import com.sleepflow.fakes.FakeSessionRepository
 import com.sleepflow.fakes.FakeVoiceInputEngine
 import com.sleepflow.fakes.FakeVoiceRepository
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +51,7 @@ class SessionPlayerViewModelTest {
         contentRepo: FakeContentRepository = FakeContentRepository(),
         recRepo: FakeRecommendationRepository = FakeRecommendationRepository(),
         voiceRepo: FakeVoiceRepository = FakeVoiceRepository(),
+        sessionRepo: FakeSessionRepository = FakeSessionRepository(),
         engine: FakeNarrationEngine = FakeNarrationEngine(),
         voiceEngine: FakeVoiceInputEngine = FakeVoiceInputEngine(),
     ) = SessionPlayerViewModel(
@@ -57,6 +59,7 @@ class SessionPlayerViewModelTest {
         contentRepository = contentRepo,
         recommendationRepository = recRepo,
         voiceRepository = voiceRepo,
+        sessionRepository = sessionRepo,
         narrationEngine = engine,
         voiceInputEngine = voiceEngine,
         startTimerLoop = false,
@@ -263,11 +266,13 @@ class SessionPlayerViewModelTest {
         advanceUntilIdle()
 
         vm.startVoiceListening()
+        advanceUntilIdle()
         assertEquals(1, voiceEngine.startListeningCalls)
-        voiceEngine.emitTranscript("Make it calmer")
+        voiceEngine.emitTranscript("Make it calmer", alternatives = listOf("make it karma"))
         advanceUntilIdle()
         assertEquals(NarrationStyle.WHISPERED, vm.uiState.value.narrationStyle)
         assertEquals(0.90f, vm.uiState.value.narrationSpeed, 0.01f)
+        assertEquals(listOf("make it karma"), voiceRepo.submittedAlternatives.first())
 
         vm.submitVoiceTranscript("Set 20 minutes")
         advanceUntilIdle()
@@ -285,6 +290,36 @@ class SessionPlayerViewModelTest {
         advanceUntilIdle()
         assertTrue(vm.uiState.value.isSessionCompleted)
         assertFalse(vm.uiState.value.isPlaying)
-        assertEquals(5, voiceRepo.submittedTranscripts.size)
+        assertEquals("Stop everything".let { 5 }, voiceRepo.submittedTranscripts.size)
+    }
+
+    @Test
+    fun sessionSyncAndGradualFade_createsCompletesAndFadesNearEnd() = runTest {
+        val engine = FakeNarrationEngine()
+        val sessionRepo = FakeSessionRepository()
+        val profileRepo = FakeProfileRepository(
+            profile = FakeProfileRepository().profile.copy(defaultSessionMinutes = 2),
+        )
+        val vm = createViewModel(
+            profileRepo = profileRepo,
+            sessionRepo = sessionRepo,
+            engine = engine,
+        )
+        advanceUntilIdle()
+
+        assertEquals(1, sessionRepo.createdCount)
+        assertEquals("sess-active-1", vm.uiState.value.sessionId)
+
+        // Advance into the 60s fade window (120s -> 30s remaining)
+        repeat(90) { vm.onTimerTick() }
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isFadingOut)
+        assertTrue(engine.lastFadeVolume < 1.0f && engine.lastFadeVolume > 0.0f)
+        assertTrue("fade_started" in sessionRepo.recordedEvents)
+
+        vm.completeSession(stoppedByUser = false)
+        advanceUntilIdle()
+        assertEquals("completed", sessionRepo.completedStatus)
+        assertTrue(vm.uiState.value.isSessionCompleted)
     }
 }

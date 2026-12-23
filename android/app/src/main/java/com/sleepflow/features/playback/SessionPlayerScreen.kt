@@ -53,6 +53,7 @@ import com.sleepflow.domain.model.NarrationStyle
 import com.sleepflow.domain.repository.ContentRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import com.sleepflow.domain.repository.RecommendationRepository
+import com.sleepflow.domain.repository.SessionRepository
 import com.sleepflow.domain.repository.VoiceRepository
 import com.sleepflow.features.voice.VoiceInputEngine
 import com.sleepflow.features.voice.VoiceInputState
@@ -74,6 +75,7 @@ fun SessionPlayerRoute(
     contentRepository: ContentRepository,
     recommendationRepository: RecommendationRepository,
     voiceRepository: VoiceRepository,
+    sessionRepository: SessionRepository,
     narrationEngineFactory: () -> NarrationEngine,
     voiceInputEngineFactory: () -> VoiceInputEngine,
     onExitToHome: () -> Unit,
@@ -87,6 +89,7 @@ fun SessionPlayerRoute(
             contentRepository = contentRepository,
             recommendationRepository = recommendationRepository,
             voiceRepository = voiceRepository,
+            sessionRepository = sessionRepository,
             narrationEngine = engine,
             voiceInputEngine = voiceEngine,
         ),
@@ -126,7 +129,9 @@ fun SessionPlayerRoute(
         narrationError = narrationState.errorMessage,
         voiceInputState = voiceInputState,
         onExitClick = {
-            viewModel.completeSession()
+            if (!uiState.isSessionCompleted) {
+                viewModel.completeSession(stoppedByUser = true)
+            }
             onExitToHome()
         },
         onTogglePlayPause = viewModel::togglePlayPause,
@@ -208,6 +213,13 @@ fun SessionPlayerScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
+                    Spacer(Modifier.height(SleepFlowSpacing.sm))
+                    Text(
+                        text = "Session: ${uiState.configuredDurationMinutes} min · ${uiState.storiesPlayedCount} ${if (uiState.storiesPlayedCount == 1) "story" else "stories"}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                        textAlign = TextAlign.Center,
+                    )
                     Spacer(Modifier.height(SleepFlowSpacing.xl))
                     SleepFlowPrimaryButton(
                         text = "Back to Home",
@@ -226,7 +238,11 @@ fun SessionPlayerScreen(
             ) {
                 Spacer(Modifier.height(SleepFlowSpacing.md))
                 Text(
-                    text = "Pacing: ${uiState.currentStage.displayName}",
+                    text = if (uiState.isFadingOut) {
+                        "Pacing: ${uiState.currentStage.displayName} · Gently fading out..."
+                    } else {
+                        "Pacing: ${uiState.currentStage.displayName}"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.secondary,
                 )

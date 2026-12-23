@@ -8,7 +8,7 @@
 | **Sprint 3** | AI Content Generation, Safety Checks, Content APIs & Android TTS Player | **Complete** |
 | **Sprint 4** | Recommendation Engine, Curated Public-Domain Content & Feedback | **Complete** |
 | **Sprint 5** | Voice Interaction (SpeechRecognizer + Hybrid Intent Router) | **Complete** |
-| Sprint 6 | Media3 Playback & Sleep Session Management | Pending |
+| **Sprint 6** | Media3 Playback & Sleep Session Management | **Complete** |
 | Sprint 7 | End-to-End Integration, Offline & Privacy Testing | Pending |
 | Sprint 8 | MVP Release Preparation | Pending |
 
@@ -63,7 +63,14 @@
 - [x] Android `RECORD_AUDIO` permission + `RecognitionService` query, `VoiceDtos`, `VoiceRepositoryImpl`, `AndroidSpeechRecognizerEngine` (user-initiated tap-to-talk only, zero background listening, `en-US` / `hi-IN`).
 - [x] Midnight Minimal `ModalBottomSheet` in `SessionPlayerScreen` with privacy rationale, tap-to-speak button, live partial transcript, quick touch-command chips, text input alternative, and deterministic execution for all 14 intents.
 
-## Sprint 6 Entry Checklist (Media3 Playback & Sleep Session Management)
-1. Implement backend `/api/v1/sessions` CRUD + idempotency + completion + events (`sleep_sessions`, `session_queue`, `session_events`).
-2. Add Android Media3 `ExoPlayer` + `MediaSessionService` (`PlaybackService.kt`) with background playback, lock-screen/notification controls, gradual volume fade, and hard timer completion.
-3. Add Listening History & Session Completion screens.
+## Sprint 6 Checklist (Media3 Playback & Sleep Session Management)
+- [x] Backend `schemas/session.py`, owner-scoped `SessionRepository`, `SessionService`, and `/api/v1/sessions` routes (`POST`, `GET`, `GET /{id}`, `PATCH /{id}`, `POST /{id}/complete`, `POST /{id}/events`) with `Idempotency-Key` support and `session_queue` status sync.
+- [x] Android Media3 dependencies (`media3-exoplayer`, `media3-session`, `media3-common` `1.5.1`), `FOREGROUND_SERVICE_MEDIA_PLAYBACK` + `POST_NOTIFICATIONS` manifest permissions, and `PlaybackService` (`MediaSessionService` with audio focus and becoming-noisy auto-pause).
+- [x] Dual-path `AndroidTtsNarrationEngine`: synthesizes chunks to cached WAVs and plays via Media3 `MediaController` (lock-screen/notification metadata, background playback, smooth real-time fade volume) with automatic direct-TTS fallback.
+- [x] `SleepFadeCalculator` gradual 60-second ease-out volume fade, `fade_started` / `item_started` / `item_completed` / `item_skipped` / `timer_extended` backend sync, `"Gently fading out..."` player indicator, and calm session summary on completion.
+- [x] Calm Midnight Minimal **Listening History** screen (`HistoryRoute` / `HistoryViewModel` / `HistoryScreen`) wired from Home and `SleepFlowNavHost`.
+
+## Sprint 7 Entry Checklist (Integration, Offline & Privacy Testing)
+1. Offline caching / graceful reconnection UX across playback and session sync.
+2. Playback interruption stress tests (incoming call audio focus, headphone unplug, network drop).
+3. Battery, memory & privacy audit before MVP release packaging (Sprint 8).

@@ -105,6 +105,11 @@ class InMemoryMongoDatabase:
             "content_items": InMemoryCollection(unique_keys=[("_id",)]),
             "user_feedback": InMemoryCollection(unique_keys=[("_id",)]),
             "voice_commands": InMemoryCollection(unique_keys=[("_id",)]),
+            "sleep_sessions": InMemoryCollection(unique_keys=[("_id",)]),
+            "session_queue": InMemoryCollection(
+                unique_keys=[("_id",), ("session_id", "sequence_number")]
+            ),
+            "session_events": InMemoryCollection(unique_keys=[("_id",)]),
             "generation_jobs": InMemoryCollection(unique_keys=[("_id",)]),
             "generated_content": InMemoryCollection(
                 unique_keys=[("_id",), ("generation_job_id", "chunk_index")]
