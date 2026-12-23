@@ -3,6 +3,34 @@ from typing import Any
 
 from pydantic import BaseModel
 
+SUPPORTED_LANGUAGES: frozenset[str] = frozenset({"en", "hi"})
+
+_LANGUAGE_ALIASES: dict[str, str] = {
+    "en": "en",
+    "en-us": "en",
+    "en-gb": "en",
+    "en-in": "en",
+    "eng": "en",
+    "english": "en",
+    "hi": "hi",
+    "hi-in": "hi",
+    "hin": "hi",
+    "hindi": "hi",
+}
+
+
+def normalize_language_code(value: str | None) -> str | None:
+    """Normalize supported language codes to ISO 639-1 ('en' or 'hi')."""
+    if value is None:
+        return None
+    cleaned = value.strip().lower().replace("_", "-")
+    if not cleaned:
+        return None
+    normalized = _LANGUAGE_ALIASES.get(cleaned)
+    if normalized is None or normalized not in SUPPORTED_LANGUAGES:
+        raise ValueError("Unsupported language_code. Supported languages: en, hi.")
+    return normalized
+
 
 class ContentCategory(str, Enum):
     SCIENCE_AND_TECHNOLOGY = "science_and_technology"

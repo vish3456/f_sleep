@@ -2,7 +2,12 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.schemas.common import ContentIntensity, ContentMode, NarrationStyle
+from app.schemas.common import (
+    ContentIntensity,
+    ContentMode,
+    NarrationStyle,
+    normalize_language_code,
+)
 
 
 class ProfileResponse(BaseModel):
@@ -48,10 +53,7 @@ class ProfileUpdateRequest(BaseModel):
     @field_validator("language_code")
     @classmethod
     def clean_language_code(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        cleaned = value.strip().lower()
-        return cleaned or None
+        return normalize_language_code(value)
 
 
 class InterestItemResponse(BaseModel):

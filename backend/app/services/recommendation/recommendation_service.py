@@ -31,11 +31,13 @@ _W_STAGE_STYLE = 0.10
 
 
 def _target_seconds_for_stage(stage: SessionStage, configured_minutes: int) -> int:
-    if stage in {SessionStage.WIND_DOWN, SessionStage.FINAL}:
-        return 210
+    if stage == SessionStage.FINAL:
+        return 240
+    if stage == SessionStage.WIND_DOWN:
+        return 420
     if stage == SessionStage.MIDDLE:
-        return min(480, max(240, configured_minutes * 8))
-    return 270
+        return min(900, max(540, configured_minutes * 12))
+    return 540
 
 
 def _duration_fit_score(duration_seconds: int | None, target_seconds: int) -> float:

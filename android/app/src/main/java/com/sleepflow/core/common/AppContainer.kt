@@ -8,12 +8,16 @@ import com.sleepflow.data.repository.AuthRepositoryImpl
 import com.sleepflow.data.repository.ContentRepositoryImpl
 import com.sleepflow.data.repository.ProfileRepositoryImpl
 import com.sleepflow.data.repository.RecommendationRepositoryImpl
+import com.sleepflow.data.repository.VoiceRepositoryImpl
 import com.sleepflow.domain.repository.AuthRepository
 import com.sleepflow.domain.repository.ContentRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import com.sleepflow.domain.repository.RecommendationRepository
+import com.sleepflow.domain.repository.VoiceRepository
 import com.sleepflow.features.playback.AndroidTtsNarrationEngine
 import com.sleepflow.features.playback.NarrationEngine
+import com.sleepflow.features.voice.AndroidSpeechRecognizerEngine
+import com.sleepflow.features.voice.VoiceInputEngine
 
 /**
  * Lightweight manual dependency container keeping DI explicit and free of heavy frameworks.
@@ -36,6 +40,12 @@ class AppContainer(context: Context) {
         api = api,
         authRepository = authRepository,
     )
+    val voiceRepository: VoiceRepository = VoiceRepositoryImpl(
+        api = api,
+        authRepository = authRepository,
+    )
 
     fun createNarrationEngine(): NarrationEngine = AndroidTtsNarrationEngine(appContext)
+
+    fun createVoiceInputEngine(): VoiceInputEngine = AndroidSpeechRecognizerEngine(appContext)
 }

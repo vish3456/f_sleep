@@ -7,7 +7,11 @@ from app.repositories.feedback_repository import FeedbackRepository, get_feedbac
 from app.repositories.user_repository import UserRepository, get_user_repository
 from app.services.ai.factory import get_ai_provider
 from app.services.ai.local_provider import LocalCalmAIProvider
-from app.services.content.curated_seed import build_curated_items, build_curated_sources
+from app.services.content.curated_seed import (
+    CURATED_CATALOG_VERSION,
+    build_curated_items,
+    build_curated_sources,
+)
 from tests.fakes import InMemoryMongoDatabase
 
 TEST_JWT_SECRET = "sleepflow-sprint4-rec-secret-key-at-least-32-chars"
@@ -54,12 +58,79 @@ def test_curated_seed_preserves_verification_and_attribution():
     source_ids = {s["_id"] for s in sources}
     assert len(sources) >= 3
     assert all(s["is_verified_reusable"] is True for s in sources)
-    assert len(items) >= 8
+    assert len(items) >= 16
+    en_items = [i for i in items if i["language_code"] == "en"]
+    hi_items = [i for i in items if i["language_code"] == "hi"]
+    assert len(en_items) >= 8
+    assert len(hi_items) >= 8
     for item in items:
         assert item["source_type"] == "external_curated"
         assert item["source_id"] in source_ids
         assert item["source_url"] and item["source_url"].startswith("https://")
         assert item["attribution"]
+        assert item["generation_metadata"]["catalog_version"] == CURATED_CATALOG_VERSION
+        chunks = [c for c in item["content_text"].split("\n\n") if c.strip()]
+        assert len(chunks) >= 6
+        assert len(item["content_text"].split()) >= 300
+    for item in hi_items:
+        assert any("\u0900" <= ch <= "\u097f" for ch in item["title"])
+
+
+def test_curated_catalog_upgrades_legacy_short_item_in_place():
+    import asyncio
+
+    fake_db = InMemoryMongoDatabase()
+    repo = ContentRepository(fake_db)
+    template = build_curated_items()[0]
+    legacy_doc = {
+        **template,
+        "content_text": "Too short legacy text.",
+        "duration_seconds": 120,
+        "generation_metadata": {"public_domain": True},
+    }
+    asyncio.run(fake_db["content_items"].insert_one(legacy_doc))
+
+    summary = asyncio.run(repo.ensure_curated_catalog_seeded())
+    assert summary["items_updated"] == 1
+    upgraded = asyncio.run(fake_db["content_items"].find_one({"_id": template["_id"]}))
+    assert upgraded is not None
+    assert upgraded["duration_seconds"] >= 360
+    assert upgraded["generation_metadata"]["catalog_version"] == CURATED_CATALOG_VERSION
+    assert len(upgraded["content_text"].split()) >= 300
+
+
+def test_hindi_user_receives_hindi_curated_and_hybrid_recommendations(monkeypatch):
+    client, headers, _ = _setup(monkeypatch)
+    try:
+        prof = client.patch(
+            "/api/v1/profile",
+            headers=headers,
+            json={"language_code": "hi", "narration_style": "whispered"},
+        )
+        assert prof.status_code == 200
+        assert prof.json()["language_code"] == "hi"
+
+        curated_res = client.post(
+            "/api/v1/recommendations",
+            headers=headers,
+            json={"content_mode": "curated", "limit": 5},
+        )
+        assert curated_res.status_code == 200
+        body = curated_res.json()
+        assert body["total"] == 5
+        assert all(item["content"]["language_code"] == "hi" for item in body["items"])
+        assert all(item["content"]["source_type"] == "external_curated" for item in body["items"])
+        assert any("\u0900" <= ch <= "\u097f" for ch in body["items"][0]["content"]["title"])
+
+        hybrid_res = client.post(
+            "/api/v1/recommendations",
+            headers=headers,
+            json={"content_mode": "hybrid", "limit": 5},
+        )
+        assert hybrid_res.status_code == 200
+        assert all(item["content"]["language_code"] == "hi" for item in hybrid_res.json()["items"])
+    finally:
+        app.dependency_overrides.clear()
 
 
 def test_interest_ranking_modes_and_score_breakdown(monkeypatch):

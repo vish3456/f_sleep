@@ -35,6 +35,7 @@ import com.sleepflow.core.design.components.SleepFlowSelectableChip
 import com.sleepflow.core.design.components.SleepFlowTopBar
 import com.sleepflow.core.design.theme.SleepFlowSpacing
 import com.sleepflow.core.design.theme.SurfaceNavy
+import com.sleepflow.domain.model.AppLanguage
 import com.sleepflow.domain.model.NarrationStyle
 import com.sleepflow.domain.model.SleepTimerPreset
 import com.sleepflow.domain.repository.AuthRepository
@@ -62,6 +63,7 @@ fun SettingsRoute(
         uiState = uiState,
         onBackClick = onBackClick,
         onEditInterestsClick = onEditInterestsClick,
+        onSelectLanguage = viewModel::selectLanguage,
         onSelectStyle = viewModel::selectStyle,
         onSetSpeed = viewModel::setSpeed,
         onSelectMinutes = viewModel::selectMinutes,
@@ -77,6 +79,7 @@ fun SettingsScreen(
     uiState: SettingsUiState,
     onBackClick: () -> Unit,
     onEditInterestsClick: () -> Unit,
+    onSelectLanguage: (String) -> Unit,
     onSelectStyle: (NarrationStyle) -> Unit,
     onSetSpeed: (Float) -> Unit,
     onSelectMinutes: (Int) -> Unit,
@@ -124,6 +127,26 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(SleepFlowSpacing.md))
                 Text(
+                    text = "Language",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+                Spacer(Modifier.height(SleepFlowSpacing.xs))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(SleepFlowSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(SleepFlowSpacing.xs),
+                ) {
+                    AppLanguage.entries.forEach { lang ->
+                        SleepFlowSelectableChip(
+                            label = lang.nativeLabel,
+                            selected = AppLanguage.fromCode(uiState.languageCode) == lang,
+                            onClick = { onSelectLanguage(lang.code) },
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(SleepFlowSpacing.md))
+                Text(
                     text = "Narration style",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
@@ -141,6 +164,12 @@ fun SettingsScreen(
                         )
                     }
                 }
+                Spacer(Modifier.height(SleepFlowSpacing.xs))
+                Text(
+                    text = "Deep Sleep uses an ultra-slow, soft, breath-paced voice designed for effortless rest.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
 
                 Spacer(Modifier.height(SleepFlowSpacing.md))
                 SleepFlowCard {

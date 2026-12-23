@@ -26,6 +26,7 @@ import com.sleepflow.core.design.components.SleepFlowPrimaryButton
 import com.sleepflow.core.design.components.SleepFlowSelectableChip
 import com.sleepflow.core.design.components.SleepFlowTopBar
 import com.sleepflow.core.design.theme.SleepFlowSpacing
+import com.sleepflow.domain.model.AppLanguage
 import com.sleepflow.domain.model.ContentMode
 import com.sleepflow.domain.model.NarrationStyle
 import java.util.Locale
@@ -61,6 +62,26 @@ fun NarrationPreferencesScreen(
                     .verticalScroll(rememberScrollState()),
             ) {
                 Text(
+                    text = "Language",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(SleepFlowSpacing.xs))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(SleepFlowSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(SleepFlowSpacing.xs),
+                ) {
+                    AppLanguage.entries.forEach { lang ->
+                        SleepFlowSelectableChip(
+                            label = lang.nativeLabel,
+                            selected = AppLanguage.fromCode(uiState.languageCode) == lang,
+                            onClick = { viewModel.selectLanguage(lang.code) },
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(SleepFlowSpacing.lg))
+                Text(
                     text = "Narration style",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -78,6 +99,12 @@ fun NarrationPreferencesScreen(
                         )
                     }
                 }
+                Spacer(Modifier.height(SleepFlowSpacing.xs))
+                Text(
+                    text = "Deep Sleep uses an ultra-slow, soft, breath-paced voice designed for effortless rest.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
 
                 Spacer(Modifier.height(SleepFlowSpacing.lg))
                 SleepFlowCard {
@@ -96,7 +123,7 @@ fun NarrationPreferencesScreen(
                         ),
                     )
                     Text(
-                        text = "Language: English (more languages coming later)",
+                        text = "Tip: Deep Sleep & Calm automatically slow down further as your session winds down.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

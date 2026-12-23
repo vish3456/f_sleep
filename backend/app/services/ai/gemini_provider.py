@@ -67,7 +67,7 @@ class GeminiAIProvider(AIProvider):
         *,
         api_key: str,
         model_name: str = _DEFAULT_MODEL,
-        timeout_seconds: float = 30.0,
+        timeout_seconds: float = 60.0,
         max_retries: int = 2,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
@@ -144,6 +144,7 @@ class GeminiAIProvider(AIProvider):
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
             "generationConfig": {
                 "temperature": 0.65,
+                "maxOutputTokens": 6144,
                 "responseMimeType": "application/json",
             },
         }
@@ -198,10 +199,16 @@ class GeminiAIProvider(AIProvider):
                 "parts": [
                     {
                         "text": (
-                            "Classify the bedtime voice command into JSON: "
+                            "Classify the English or Hindi bedtime voice command into strict JSON: "
                             '{"intent": string, "parameters": object}. '
-                            "Allowed intents: start, next, previous, repeat, shorter, calmer, "
-                            "slower, faster, change_topic, pause, stop, unknown."
+                            "Allowed intents: start_night, pause, stop, next_story, previous_chunk, "
+                            "repeat, shorter, longer, calmer, slower, faster, change_language, "
+                            "change_topic, unknown. "
+                            "Allowed optional parameters: category (one of science_and_technology, "
+                            "history, mystery, space_and_astronomy, psychology, philosophy, mythology, "
+                            "fiction_and_storytelling, general_knowledge, nature_and_wildlife, "
+                            "educational_podcasts), topic (short string), language_code ('en' or 'hi'), "
+                            "duration_minutes (5..240), add_minutes (5..60)."
                         )
                     }
                 ]

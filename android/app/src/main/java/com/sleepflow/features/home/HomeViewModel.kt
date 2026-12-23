@@ -31,6 +31,7 @@ class HomeViewModel(
                     _uiState.update { current ->
                         current.copy(
                             displayName = profile.displayName,
+                            languageCode = profile.languageCode,
                             defaultSessionMinutes = profile.defaultSessionMinutes,
                             narrationStyle = profile.narrationStyle,
                             narrationSpeed = profile.narrationSpeed,

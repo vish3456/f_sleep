@@ -7,8 +7,10 @@ import com.sleepflow.domain.model.RecommendedStory
 import com.sleepflow.domain.model.SessionStage
 import com.sleepflow.domain.model.SleepTimerPreset
 import java.util.Locale
+import java.util.UUID
 
 data class SessionPlayerUiState(
+    val sessionId: String = UUID.randomUUID().toString(),
     val isGenerating: Boolean = true,
     val story: GeneratedStoryResult? = null,
     val queue: List<RecommendedStory> = emptyList(),
@@ -21,11 +23,18 @@ data class SessionPlayerUiState(
     val isSessionCompleted: Boolean = false,
     val totalTimerSeconds: Int = SleepTimerPreset.DEFAULT.minutes * 60,
     val remainingTimerSeconds: Int = SleepTimerPreset.DEFAULT.minutes * 60,
+    val languageCode: String = "en",
     val narrationStyle: NarrationStyle = NarrationStyle.CALM,
     val narrationSpeed: Float = 1.0f,
     val showTranscript: Boolean = false,
     val playedContentIds: List<String> = emptyList(),
     val playedTitles: List<String> = emptyList(),
+    val isVoiceSheetOpen: Boolean = false,
+    val isProcessingVoiceCommand: Boolean = false,
+    val lastVoiceTranscript: String? = null,
+    val lastVoiceResponseMessage: String? = null,
+    val voiceErrorMessage: String? = null,
+    val typedVoiceCommand: String = "",
     val errorMessage: String? = null,
 ) {
     val currentChunkText: String

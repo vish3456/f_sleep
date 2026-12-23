@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 data class OnboardingPreferencesUiState(
+    val languageCode: String = "en",
     val narrationStyle: NarrationStyle = NarrationStyle.CALM,
     val narrationSpeed: Float = 1.0f,
     val contentMode: ContentMode = ContentMode.HYBRID,
@@ -33,6 +34,10 @@ class OnboardingPreferencesViewModel(
 
     private val _uiState = MutableStateFlow(OnboardingPreferencesUiState())
     val uiState: StateFlow<OnboardingPreferencesUiState> = _uiState.asStateFlow()
+
+    fun selectLanguage(languageCode: String) {
+        _uiState.update { it.copy(languageCode = languageCode, errorMessage = null) }
+    }
 
     fun selectNarrationStyle(style: NarrationStyle) {
         _uiState.update { it.copy(narrationStyle = style, errorMessage = null) }
@@ -84,7 +89,7 @@ class OnboardingPreferencesViewModel(
             val result = profileRepository.updateProfile(
                 ProfileUpdate(
                     onboardingCompleted = true,
-                    languageCode = "en",
+                    languageCode = state.languageCode,
                     defaultSessionMinutes = minutes,
                     narrationStyle = state.narrationStyle,
                     narrationSpeed = state.narrationSpeed,

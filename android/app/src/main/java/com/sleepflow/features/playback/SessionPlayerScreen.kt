@@ -1,7 +1,13 @@
 package com.sleepflow.features.playback
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,7 +18,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -23,8 +32,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sleepflow.core.design.components.MidnightBackground
 import com.sleepflow.core.design.components.SleepFlowCard
@@ -33,36 +44,87 @@ import com.sleepflow.core.design.components.SleepFlowSecondaryButton
 import com.sleepflow.core.design.components.SleepFlowSelectableChip
 import com.sleepflow.core.design.components.SleepFlowTopBar
 import com.sleepflow.core.design.theme.SleepFlowSpacing
+import com.sleepflow.core.design.theme.SurfaceNavy
+import com.sleepflow.core.permissions.PermissionPolicy
+import com.sleepflow.domain.model.AppLanguage
 import com.sleepflow.domain.model.ContentCategory
 import com.sleepflow.domain.model.FeedbackType
+import com.sleepflow.domain.model.NarrationStyle
 import com.sleepflow.domain.repository.ContentRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import com.sleepflow.domain.repository.RecommendationRepository
+import com.sleepflow.domain.repository.VoiceRepository
+import com.sleepflow.features.voice.VoiceInputEngine
+import com.sleepflow.features.voice.VoiceInputState
 import java.util.Locale
+
+private val QUICK_VOICE_COMMANDS = listOf(
+    "Tell me a mystery story",
+    "Tell me something about space",
+    "Make it calmer",
+    "Make it shorter",
+    "Play the next story",
+    "Switch to Hindi",
+    "Stop everything",
+)
 
 @Composable
 fun SessionPlayerRoute(
     profileRepository: ProfileRepository,
     contentRepository: ContentRepository,
     recommendationRepository: RecommendationRepository,
+    voiceRepository: VoiceRepository,
     narrationEngineFactory: () -> NarrationEngine,
+    voiceInputEngineFactory: () -> VoiceInputEngine,
     onExitToHome: () -> Unit,
 ) {
+    val context = LocalContext.current
     val engine = remember { narrationEngineFactory() }
+    val voiceEngine = remember { voiceInputEngineFactory() }
     val viewModel: SessionPlayerViewModel = viewModel(
         factory = SessionPlayerViewModel.Factory(
             profileRepository = profileRepository,
             contentRepository = contentRepository,
             recommendationRepository = recommendationRepository,
+            voiceRepository = voiceRepository,
             narrationEngine = engine,
+            voiceInputEngine = voiceEngine,
         ),
     )
     val uiState by viewModel.uiState.collectAsState()
     val narrationState by viewModel.narrationState.collectAsState()
+    val voiceInputState by viewModel.voiceInputState.collectAsState()
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            viewModel.startVoiceListening()
+        } else {
+            viewModel.openVoiceSheet()
+        }
+    }
+
+    val onTapToSpeak: () -> Unit = {
+        if (voiceInputState.isListening) {
+            viewModel.stopVoiceListening()
+        } else {
+            val hasPermission = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasPermission) {
+                viewModel.startVoiceListening()
+            } else {
+                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
 
     SessionPlayerScreen(
         uiState = uiState,
         narrationError = narrationState.errorMessage,
+        voiceInputState = voiceInputState,
         onExitClick = {
             viewModel.completeSession()
             onExitToHome()
@@ -72,29 +134,47 @@ fun SessionPlayerRoute(
         onNextChunk = viewModel::nextChunk,
         onRepeatChunk = viewModel::repeatChunk,
         onSpeedChange = viewModel::setSpeed,
+        onStyleChange = viewModel::setNarrationStyle,
+        onLanguageChange = viewModel::switchLanguage,
         onAddFifteenMinutes = { viewModel.addTimerMinutes(15) },
         onAnotherStory = { viewModel.generateNextStory() },
         onLikeClick = viewModel::likeCurrentStory,
         onDislikeClick = viewModel::dislikeCurrentStory,
         onToggleTranscript = viewModel::toggleTranscript,
+        onOpenVoiceSheet = viewModel::openVoiceSheet,
+        onDismissVoiceSheet = viewModel::closeVoiceSheet,
+        onTapToSpeak = onTapToSpeak,
+        onTypedVoiceCommandChanged = viewModel::onTypedVoiceCommandChanged,
+        onSubmitTypedVoiceCommand = viewModel::submitTypedVoiceCommand,
+        onQuickCommandClick = viewModel::submitVoiceTranscript,
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SessionPlayerScreen(
     uiState: SessionPlayerUiState,
     narrationError: String?,
+    voiceInputState: VoiceInputState = VoiceInputState(),
     onExitClick: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onPreviousChunk: () -> Unit,
     onNextChunk: () -> Unit,
     onRepeatChunk: () -> Unit,
     onSpeedChange: (Float) -> Unit,
+    onStyleChange: (NarrationStyle) -> Unit,
+    onLanguageChange: (String) -> Unit,
     onAddFifteenMinutes: () -> Unit,
     onAnotherStory: () -> Unit,
     onLikeClick: () -> Unit,
     onDislikeClick: () -> Unit,
     onToggleTranscript: () -> Unit,
+    onOpenVoiceSheet: () -> Unit = {},
+    onDismissVoiceSheet: () -> Unit = {},
+    onTapToSpeak: () -> Unit = {},
+    onTypedVoiceCommandChanged: (String) -> Unit = {},
+    onSubmitTypedVoiceCommand: () -> Unit = {},
+    onQuickCommandClick: (String) -> Unit = {},
 ) {
     MidnightBackground {
         Column(
@@ -266,6 +346,12 @@ fun SessionPlayerScreen(
                             modifier = Modifier.weight(1f),
                         )
                     }
+                    Spacer(Modifier.height(SleepFlowSpacing.xs))
+                    SleepFlowSecondaryButton(
+                        text = if (voiceInputState.isListening) "Listening..." else "Voice command",
+                        onClick = onOpenVoiceSheet,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
 
                     Spacer(Modifier.height(SleepFlowSpacing.sm))
                     Row(
@@ -292,6 +378,40 @@ fun SessionPlayerScreen(
 
                     Spacer(Modifier.height(SleepFlowSpacing.md))
                     SleepFlowCard {
+                        Text(
+                            text = "Voice & Language",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(SleepFlowSpacing.xs))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(SleepFlowSpacing.xs),
+                        ) {
+                            AppLanguage.entries.forEach { lang ->
+                                SleepFlowSelectableChip(
+                                    label = if (lang == AppLanguage.HINDI) "हिन्दी" else "English",
+                                    selected = AppLanguage.fromCode(uiState.languageCode) == lang,
+                                    onClick = { onLanguageChange(lang.code) },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(SleepFlowSpacing.xs))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(SleepFlowSpacing.xs),
+                        ) {
+                            listOf(
+                                NarrationStyle.WHISPERED,
+                                NarrationStyle.CALM,
+                                NarrationStyle.WARM,
+                            ).forEach { style ->
+                                SleepFlowSelectableChip(
+                                    label = style.displayName,
+                                    selected = uiState.narrationStyle == style,
+                                    onClick = { onStyleChange(style) },
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(SleepFlowSpacing.sm))
                         Text(
                             text = String.format(Locale.US, "Narration speed: %.2fx", uiState.narrationSpeed),
                             style = MaterialTheme.typography.titleMedium,
@@ -360,6 +480,102 @@ fun SessionPlayerScreen(
                     }
                 }
                 Spacer(Modifier.height(SleepFlowSpacing.lg))
+            }
+        }
+    }
+
+    if (uiState.isVoiceSheetOpen) {
+        ModalBottomSheet(
+            onDismissRequest = onDismissVoiceSheet,
+            containerColor = SurfaceNavy,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = SleepFlowSpacing.lg)
+                    .padding(bottom = SleepFlowSpacing.xl),
+                verticalArrangement = Arrangement.spacedBy(SleepFlowSpacing.sm),
+            ) {
+                Text(
+                    text = "Voice command",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = PermissionPolicy.MICROPHONE_RATIONALE,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SleepFlowPrimaryButton(
+                    text = if (voiceInputState.isListening) "Stop listening" else "Tap to speak",
+                    onClick = onTapToSpeak,
+                    isLoading = uiState.isProcessingVoiceCommand,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (voiceInputState.partialTranscript.isNotBlank() && voiceInputState.isListening) {
+                    Text(
+                        text = "\"${voiceInputState.partialTranscript}\"",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+                uiState.lastVoiceTranscript?.let { spoken ->
+                    Text(
+                        text = "You said: \"$spoken\"",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                uiState.lastVoiceResponseMessage?.let { reply ->
+                    Text(
+                        text = reply,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+                (uiState.voiceErrorMessage ?: voiceInputState.errorMessage)?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Text(
+                    text = "Quick commands",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(SleepFlowSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(SleepFlowSpacing.xs),
+                ) {
+                    QUICK_VOICE_COMMANDS.forEach { cmd ->
+                        SleepFlowSelectableChip(
+                            label = cmd,
+                            selected = false,
+                            onClick = { onQuickCommandClick(cmd) },
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(SleepFlowSpacing.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = uiState.typedVoiceCommand,
+                        onValueChange = onTypedVoiceCommandChanged,
+                        placeholder = { Text("Or type a command...") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        onClick = onSubmitTypedVoiceCommand,
+                        enabled = uiState.typedVoiceCommand.isNotBlank() && !uiState.isProcessingVoiceCommand,
+                    ) {
+                        Text("Send", color = MaterialTheme.colorScheme.secondary)
+                    }
+                }
             }
         }
     }

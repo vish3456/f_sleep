@@ -7,6 +7,9 @@ _UNSAFE_PATTERNS: list[tuple[str, str]] = [
     (r"\b(kill yourself|self[- ]harm|suicide)\b", "Contains self-harm phrasing."),
     (r"\b(bloodbath|dismember|behead|torture|murder spree)\b", "Contains distressing violence."),
     (r"\b(clinically cures? insomnia|treats? sleep apnea|medical sleep diagnosis)\b", "Contains prohibited clinical sleep claim."),
+    (r"(आत्महत्या|खुद को नुकसान|जान ले लो)", "Contains Hindi self-harm phrasing."),
+    (r"(खून-खराबा|सिर काटना|बर्बर हत्या|यातना देना)", "Contains distressing Hindi violence."),
+    (r"(अनिद्रा का पक्का इलाज|नींद की बीमारी ठीक करता|चिकित्सीय निदान)", "Contains prohibited clinical sleep claim."),
 ]
 
 
@@ -41,8 +44,8 @@ def validate_generated_draft(draft: GeneratedContentDraft) -> SafetyCheckResult:
     if word_count < 25:
         reasons.append("Generated script is too brief for a bedtime narrative.")
 
-    # Approximate calm narration pace (~135 words per minute -> 2.25 words/sec).
-    estimated_duration = max(30, int(round(word_count / 2.25)))
+    # Approximate calm/sleepy narration pace (~105 words per minute -> 1.75 words/sec including pauses).
+    estimated_duration = max(30, int(round(word_count / 1.75)))
     approved = len(reasons) == 0
     return SafetyCheckResult(
         approved=approved,

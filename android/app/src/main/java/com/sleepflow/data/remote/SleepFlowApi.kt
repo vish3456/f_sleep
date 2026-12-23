@@ -18,11 +18,14 @@ import com.sleepflow.data.remote.dto.RecommendationRequestDto
 import com.sleepflow.data.remote.dto.RecommendedItemDto
 import com.sleepflow.data.remote.dto.RefreshTokenRequestDto
 import com.sleepflow.data.remote.dto.RegisterRequestDto
+import com.sleepflow.data.remote.dto.VoiceCommandRequestDto
+import com.sleepflow.data.remote.dto.VoiceCommandResponseDto
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface SleepFlowApi {
@@ -69,4 +72,10 @@ interface SleepFlowApi {
 
     @POST("feedback")
     suspend fun submitFeedback(@Body request: FeedbackCreateRequestDto): FeedbackResponseDto
+
+    @POST("sessions/{sessionId}/commands")
+    suspend fun submitVoiceCommand(
+        @Path("sessionId") sessionId: String,
+        @Body request: VoiceCommandRequestDto,
+    ): VoiceCommandResponseDto
 }

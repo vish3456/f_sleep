@@ -65,7 +65,10 @@ def test_generate_cache_detail_list_and_search(monkeypatch):
         assert body["cache_hit"] is False
         assert body["provider"] == "local_template"
         assert body["content"]["category"] in {"mythology", "history"}
-        assert len(body["chunks"]) >= 3
+        assert len(body["chunks"]) >= 6
+        total_words = sum(len(c["chunk_text"].split()) for c in body["chunks"])
+        assert total_words >= 350
+        assert (body["content"]["duration_seconds"] or 0) >= 180
         content_id = body["content"]["content_id"]
 
         # Job succeeded & chunks approved in MongoDB double
@@ -149,11 +152,13 @@ def test_gemini_provider_header_auth_retry_and_parse():
     attempts = {"count": 0}
     seen_headers: list[str | None] = []
     seen_urls: list[str] = []
+    seen_payloads: list[dict] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         attempts["count"] += 1
         seen_headers.append(request.headers.get("x-goog-api-key"))
         seen_urls.append(str(request.url))
+        seen_payloads.append(json.loads(request.content.decode("utf-8")))
         if attempts["count"] == 1:
             return httpx.Response(503, json={"error": "temporary"})
         story_json = json.dumps(
@@ -200,6 +205,7 @@ def test_gemini_provider_header_auth_retry_and_parse():
     assert all("test-secret-key" not in u for u in seen_urls)
     assert all("models/gemini-3.5-flash-lite:generateContent" in u for u in seen_urls)
     assert all("models/models/" not in u for u in seen_urls)
+    assert seen_payloads[-1]["generationConfig"]["maxOutputTokens"] >= 4096
     assert draft.model_name == "gemini-3.5-flash-lite"
     assert draft.title == "Quiet Saturn Rings"
     assert len(draft.chunks) == 2
@@ -264,3 +270,67 @@ def test_gemini_provider_exhausted_retries_raises_service_unavailable():
                 ContentGenerationRequest(topic="stars", category="space_and_astronomy")
             )
         )
+
+
+def test_hindi_generation_and_rotation_produces_devanagari(monkeypatch):
+    client, headers, _ = _setup(monkeypatch)
+    try:
+        # Normalize hi-IN to hi via PATCH /api/v1/profile
+        bad_lang = client.patch(
+            "/api/v1/profile",
+            headers=headers,
+            json={"language_code": "xx"},
+        )
+        assert bad_lang.status_code == 422
+
+        prof_res = client.patch(
+            "/api/v1/profile",
+            headers=headers,
+            json={"language_code": "hi-IN", "narration_style": "whispered"},
+        )
+        assert prof_res.status_code == 200
+        assert prof_res.json()["language_code"] == "hi"
+
+        titles: list[str] = []
+        for _ in range(3):
+            res = client.post(
+                "/api/v1/content/generate",
+                headers=headers,
+                json={"allow_cache": False},
+            )
+            assert res.status_code == 200
+            data = res.json()
+            assert data["content"]["language_code"] == "hi"
+            title = data["content"]["title"]
+            # Devanagari Unicode block: U+0900..U+097F
+            assert any("\u0900" <= ch <= "\u097f" for ch in title)
+            assert len(data["chunks"]) >= 6
+            hi_words = sum(len(c["chunk_text"].split()) for c in data["chunks"])
+            assert hi_words >= 350
+            assert any("\u0900" <= ch <= "\u097f" for ch in data["chunks"][0]["chunk_text"])
+            titles.append(title)
+
+        assert len(set(titles)) == 3
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_hindi_whispered_prompt_includes_devanagari_and_lullaby_guidance():
+    from app.schemas.common import NarrationStyle
+    from app.services.ai.prompts import PROMPT_VERSION, build_bedtime_story_prompt
+
+    _, user_prompt = build_bedtime_story_prompt(
+        ContentGenerationRequest(
+            topic="चाँदनी रात",
+            category="space_and_astronomy",
+            language_code="hi",
+            narration_style=NarrationStyle.WHISPERED,
+            chunk_count=7,
+        )
+    )
+    assert PROMPT_VERSION == "v3"
+    assert "Language code: hi" in user_prompt
+    assert "Devanagari script" in user_prompt
+    assert "Deep Sleep / whispered lullaby tone" in user_prompt
+    assert "CRITICAL LENGTH REQUIREMENT" in user_prompt
+    assert "exactly 7 long, immersive chapters" in user_prompt

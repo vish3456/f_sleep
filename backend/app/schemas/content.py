@@ -2,9 +2,15 @@ from datetime import datetime
 from enum import Enum
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
-from app.schemas.common import ContentCategory, ContentIntensity, NarrationStyle, SessionStage
+from app.schemas.common import (
+    ContentCategory,
+    ContentIntensity,
+    NarrationStyle,
+    SessionStage,
+    normalize_language_code,
+)
 
 
 class ContentType(str, Enum):
@@ -19,12 +25,18 @@ class ContentGenerateRequest(BaseModel):
     topic: str | None = Field(default=None, max_length=160)
     category: ContentCategory | None = None
     content_type: ContentType = ContentType.STORY
+    language_code: str | None = Field(default=None, min_length=2, max_length=10)
     target_duration_minutes: int | None = Field(default=None, ge=2, le=60)
     narration_style: NarrationStyle | None = None
     session_stage: SessionStage = SessionStage.BEGINNING
     allow_cache: bool = True
     exclude_content_ids: list[UUID] = Field(default_factory=list, max_length=50)
     exclude_titles: list[str] = Field(default_factory=list, max_length=50)
+
+    @field_validator("language_code")
+    @classmethod
+    def clean_language_code(cls, value: str | None) -> str | None:
+        return normalize_language_code(value)
 
 
 class ContentChunkResponse(BaseModel):

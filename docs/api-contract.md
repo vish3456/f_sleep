@@ -73,7 +73,7 @@ All `/api/v1/profile*` routes require `Authorization: Bearer <access-jwt>` and i
 | Method | Path | Status | Summary |
 |---|---|---|---|
 | `GET` | `/api/v1/profile` | Implemented | Returns merged user profile, settings, preferences, and saved interests. |
-| `PATCH` | `/api/v1/profile` | Implemented | Partial update of display name, `onboarding_completed`, language, timer (`5–240`), narration style/speed (`0.75–1.50`), content mode, intensity, inactivity helper, and excluded categories. |
+| `PATCH` | `/api/v1/profile` | Implemented | Partial update of display name, `onboarding_completed`, language (`en`, `hi`; aliases like `hi-IN` normalize to `hi`), timer (`5–240`), narration style/speed (`0.75–1.50`), content mode, intensity, inactivity helper, and excluded categories. |
 | `DELETE` | `/api/v1/profile` | Implemented | Permanently deletes all user-owned records across all 11 user-owned collections. |
 | `GET` | `/api/v1/profile/interests` | Implemented | Returns saved interest keys and `preference_score` items. |
 | `POST` | `/api/v1/profile/interests` | Implemented | Replaces selected interests (max 30), trimming/lowercasing/deduplicating while preserving existing scores. |
@@ -106,7 +106,18 @@ All endpoints require `Authorization: Bearer <access-jwt>`.
 
 ---
 
-## Planned Endpoints (Sprints 5–6)
+## Voice Command Endpoints (`/api/v1/sessions/{session_id}/commands`) — Implemented (Sprint 5)
+
+All voice endpoints require `Authorization: Bearer <access-jwt>` and store **only** transcripts, validated intents, parameters, routing mode, confidence, and execution status in `voice_commands` (`additionalProperties: false`; zero raw audio retained).
+
+| Method | Path | Summary |
+|---|---|---|
+| `POST` | `/api/v1/sessions/{session_id}/commands` | Accepts user-initiated transcript (English or Hindi), runs deterministic rule-based router first with validated `AIProvider.classify_intent(...)` LLM fallback, persists command log, and returns structured `VoiceCommandResponse`. |
+| `GET` | `/api/v1/sessions/{session_id}/commands` | Lists authenticated user's voice command history for the session (newest first, owner-isolated). |
+
+---
+
+## Planned Endpoints (Sprint 6)
 
 ### Sessions (Sprint 6)
 | Method | Path | Notes |
@@ -118,12 +129,8 @@ All endpoints require `Authorization: Bearer <access-jwt>`.
 | `POST` | `/api/v1/sessions/{session_id}/complete` | Mark session completed/stopped with UTC `ended_at`. |
 | `POST` | `/api/v1/sessions/{session_id}/events` | Record playback/interaction event. |
 
-### Voice (Sprint 5)
-| Method | Path | Notes |
-|---|---|---|
-| `POST` | `/api/v1/sessions/{session_id}/commands` | Interpret user-initiated voice transcript (rule-based + LLM fallback) and return structured command action. |
-
 ## Shared Enums
 - **`ContentCategory` (11):** `science_and_technology`, `history`, `mystery`, `space_and_astronomy`, `psychology`, `philosophy`, `mythology`, `fiction_and_storytelling`, `general_knowledge`, `nature_and_wildlife`, `educational_podcasts`
-- **`NarrationStyle` (5):** `calm`, `warm`, `storyteller`, `documentary`, `whispered`
+- **`NarrationStyle` (5):** `calm`, `warm`, `storyteller`, `documentary`, `whispered` *(displayed on Android as **Deep Sleep** with ultra-slow, low-pitch, breath-paced TTS tuning)*
+- **`SupportedLanguages` (2):** `en` (English), `hi` (हिन्दी / Hindi)
 - **`SessionStage` (4):** `beginning`, `middle`, `wind_down`, `final` *(adaptive personalization strategies, not clinical sleep stages)*

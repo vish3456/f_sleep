@@ -147,7 +147,9 @@ fun SleepFlowNavHost(container: AppContainer) {
                 profileRepository = container.profileRepository,
                 contentRepository = container.contentRepository,
                 recommendationRepository = container.recommendationRepository,
+                voiceRepository = container.voiceRepository,
                 narrationEngineFactory = { container.createNarrationEngine() },
+                voiceInputEngineFactory = { container.createVoiceInputEngine() },
                 onExitToHome = { navController.popBackStack() },
             )
         }

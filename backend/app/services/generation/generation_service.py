@@ -17,6 +17,7 @@ from app.schemas.content import (
     ContentSearchRequest,
 )
 from app.services.ai.factory import get_ai_provider
+from app.services.ai.prompts import PROMPT_VERSION
 from app.services.ai.provider import AIProvider, ContentGenerationRequest
 from app.services.generation.safety import validate_generated_draft
 
@@ -127,11 +128,11 @@ class GenerationService:
             else context["narration_style"]
         )
         narration_style = NarrationStyle(style_value)
-        language_code = context["language_code"]
+        language_code = payload.language_code or context["language_code"]
         intensity_level = context["preferred_intensity"]
-        target_minutes = payload.target_duration_minutes or min(10, max(3, context["default_session_minutes"] // 6))
+        target_minutes = payload.target_duration_minutes or min(18, max(10, context["default_session_minutes"] // 4))
         target_seconds = int(target_minutes * 60)
-        chunk_count = 3 if target_minutes <= 6 else (4 if target_minutes <= 12 else 5)
+        chunk_count = 5 if target_minutes <= 6 else (7 if target_minutes <= 12 else 9)
         custom_topic = (payload.topic or "").strip()
 
         if payload.allow_cache and not custom_topic:
@@ -142,6 +143,7 @@ class GenerationService:
                 narration_style=narration_style.value,
                 session_stage=payload.session_stage.value,
                 exclude_content_ids=excluded_ids or None,
+                prompt_version=PROMPT_VERSION,
             )
             if cached is not None:
                 item_doc, chunk_docs = cached
@@ -175,10 +177,11 @@ class GenerationService:
             user_id=user_id,
             provider=self._ai_provider.provider_name,
             model_name="pending",
-            prompt_version="v1",
+            prompt_version=PROMPT_VERSION,
             request_params={
                 "category": category,
                 "content_type": payload.content_type.value,
+                "language_code": language_code,
                 "topic": custom_topic,
                 "narration_style": narration_style.value,
                 "session_stage": payload.session_stage.value,
@@ -236,6 +239,7 @@ class GenerationService:
                 chunks=chunks or [""],
                 safety_status="rejected",
                 safety_report=safety_report,
+                prompt_version=PROMPT_VERSION,
             )
             await self._content_repo.complete_generation_job(
                 user_id=user_id,
@@ -271,6 +275,7 @@ class GenerationService:
             chunks=chunks,
             safety_status="approved",
             safety_report=safety_report,
+            prompt_version=PROMPT_VERSION,
         )
         assert item_doc is not None
 

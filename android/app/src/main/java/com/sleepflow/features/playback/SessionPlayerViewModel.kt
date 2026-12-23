@@ -4,13 +4,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sleepflow.core.common.AppResult
+import com.sleepflow.domain.model.AppLanguage
 import com.sleepflow.domain.model.FeedbackType
 import com.sleepflow.domain.model.GeneratedStoryResult
 import com.sleepflow.domain.model.NarrationStyle
+import com.sleepflow.domain.model.ProfileUpdate
 import com.sleepflow.domain.model.RecommendedStory
+import com.sleepflow.domain.model.SessionStage
+import com.sleepflow.domain.model.VoiceCommandResult
+import com.sleepflow.domain.model.VoiceIntent
 import com.sleepflow.domain.repository.ContentRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import com.sleepflow.domain.repository.RecommendationRepository
+import com.sleepflow.domain.repository.VoiceRepository
+import com.sleepflow.features.voice.VoiceInputEngine
+import com.sleepflow.features.voice.VoiceInputState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +33,9 @@ class SessionPlayerViewModel(
     private val profileRepository: ProfileRepository,
     private val contentRepository: ContentRepository,
     private val recommendationRepository: RecommendationRepository,
+    private val voiceRepository: VoiceRepository,
     private val narrationEngine: NarrationEngine,
+    private val voiceInputEngine: VoiceInputEngine,
     private val startTimerLoop: Boolean = true,
 ) : ViewModel() {
 
@@ -33,6 +43,7 @@ class SessionPlayerViewModel(
     val uiState: StateFlow<SessionPlayerUiState> = _uiState.asStateFlow()
 
     val narrationState: StateFlow<NarrationState> = narrationEngine.state
+    val voiceInputState: StateFlow<VoiceInputState> = voiceInputEngine.state
 
     private var timerJob: Job? = null
 
@@ -42,12 +53,14 @@ class SessionPlayerViewModel(
 
     private fun startNightSession() {
         viewModelScope.launch {
+            var languageCode = "en"
             var style = NarrationStyle.CALM
             var speed = 1.0f
             var minutes = 60
 
             when (val profileRes = profileRepository.getProfile()) {
                 is AppResult.Success -> {
+                    languageCode = AppLanguage.fromCode(profileRes.data.languageCode).code
                     style = profileRes.data.narrationStyle
                     speed = profileRes.data.narrationSpeed
                     minutes = profileRes.data.defaultSessionMinutes
@@ -59,6 +72,7 @@ class SessionPlayerViewModel(
             val totalSeconds = minutes * 60
             _uiState.update {
                 it.copy(
+                    languageCode = languageCode,
                     narrationStyle = style,
                     narrationSpeed = speed,
                     totalTimerSeconds = totalSeconds,
@@ -150,7 +164,11 @@ class SessionPlayerViewModel(
         }
     }
 
-    private fun loadGeneratedStory(allowCache: Boolean, topic: String? = null) {
+    private fun loadGeneratedStory(
+        allowCache: Boolean,
+        topic: String? = null,
+        categoryKey: String? = null,
+    ) {
         narrationEngine.stop()
         _uiState.update {
             it.copy(
@@ -165,6 +183,7 @@ class SessionPlayerViewModel(
             when (
                 val result = contentRepository.generateStory(
                     topic = topic,
+                    categoryKey = categoryKey,
                     narrationStyle = state.narrationStyle,
                     sessionStage = state.currentStage,
                     allowCache = allowCache,
@@ -210,10 +229,15 @@ class SessionPlayerViewModel(
 
         _uiState.update { it.copy(isPlaying = true, isStoryFinished = false) }
         val utteranceId = "${state.story?.content?.contentId ?: "story"}-${state.currentChunkIndex}-${UUID.randomUUID()}"
+        val activeLanguage = state.story?.content?.languageCode?.takeIf { it.isNotBlank() }
+            ?: state.languageCode
         narrationEngine.speak(
             text = text,
             speed = state.narrationSpeed,
             utteranceId = utteranceId,
+            languageCode = activeLanguage,
+            style = state.narrationStyle,
+            stage = state.currentStage,
             onCompleted = { onChunkCompleted() },
         )
     }
@@ -225,8 +249,12 @@ class SessionPlayerViewModel(
         if (nextIndex < state.chunkCount) {
             _uiState.update { it.copy(currentChunkIndex = nextIndex) }
             speakCurrentChunk()
-        } else {
+        } else if (state.currentStage == SessionStage.FINAL && state.remainingTimerSeconds < 90) {
             _uiState.update { it.copy(isPlaying = false, isStoryFinished = true) }
+        } else {
+            // Seamlessly continue to the next story without logging a skip so playback stays unbroken all night.
+            _uiState.update { it.copy(isStoryFinished = true) }
+            generateNextStory(recordSkip = false)
         }
     }
 
@@ -271,6 +299,41 @@ class SessionPlayerViewModel(
         _uiState.update { it.copy(narrationSpeed = rounded) }
         if (_uiState.value.isPlaying) {
             speakCurrentChunk()
+        }
+    }
+
+    fun setNarrationStyle(style: NarrationStyle) {
+        if (_uiState.value.narrationStyle == style) return
+        _uiState.update { it.copy(narrationStyle = style) }
+        if (_uiState.value.isPlaying) {
+            speakCurrentChunk()
+        }
+        viewModelScope.launch {
+            profileRepository.updateProfile(ProfileUpdate(narrationStyle = style))
+        }
+    }
+
+    fun switchLanguage(languageCode: String) {
+        val normalized = AppLanguage.fromCode(languageCode).code
+        if (_uiState.value.languageCode == normalized) return
+        narrationEngine.stop()
+        _uiState.update {
+            it.copy(
+                languageCode = normalized,
+                queue = emptyList(),
+                playedContentIds = emptyList(),
+                playedTitles = emptyList(),
+                feedbackState = null,
+                feedbackConfirmation = null,
+                isGenerating = true,
+                isPlaying = false,
+                isStoryFinished = false,
+                errorMessage = null,
+            )
+        }
+        viewModelScope.launch {
+            profileRepository.updateProfile(ProfileUpdate(languageCode = normalized))
+            loadPersonalizedQueue()
         }
     }
 
@@ -333,13 +396,157 @@ class SessionPlayerViewModel(
         _uiState.update { it.copy(showTranscript = !it.showTranscript) }
     }
 
+    fun openVoiceSheet() {
+        _uiState.update {
+            it.copy(isVoiceSheetOpen = true, voiceErrorMessage = null)
+        }
+    }
+
+    fun closeVoiceSheet() {
+        voiceInputEngine.stopListening()
+        _uiState.update {
+            it.copy(isVoiceSheetOpen = false, voiceErrorMessage = null)
+        }
+    }
+
+    fun startVoiceListening() {
+        // Pause narration briefly so TTS does not bleed into speech recognition.
+        if (_uiState.value.isPlaying) {
+            narrationEngine.stop()
+            _uiState.update { it.copy(isPlaying = false) }
+        }
+        _uiState.update { it.copy(isVoiceSheetOpen = true, voiceErrorMessage = null) }
+        voiceInputEngine.startListening(_uiState.value.languageCode) { transcript ->
+            submitVoiceTranscript(transcript)
+        }
+    }
+
+    fun stopVoiceListening() {
+        voiceInputEngine.stopListening()
+    }
+
+    fun onTypedVoiceCommandChanged(value: String) {
+        _uiState.update { it.copy(typedVoiceCommand = value, voiceErrorMessage = null) }
+    }
+
+    fun submitTypedVoiceCommand() {
+        val text = _uiState.value.typedVoiceCommand.trim()
+        if (text.isEmpty()) return
+        _uiState.update { it.copy(typedVoiceCommand = "") }
+        submitVoiceTranscript(text)
+    }
+
+    fun submitVoiceTranscript(transcript: String) {
+        val cleaned = transcript.trim()
+        if (cleaned.isEmpty()) return
+        _uiState.update {
+            it.copy(
+                isProcessingVoiceCommand = true,
+                lastVoiceTranscript = cleaned,
+                voiceErrorMessage = null,
+            )
+        }
+        viewModelScope.launch {
+            val state = _uiState.value
+            when (
+                val result = voiceRepository.submitCommand(
+                    sessionId = state.sessionId,
+                    transcript = cleaned,
+                    languageCode = state.languageCode,
+                )
+            ) {
+                is AppResult.Success -> {
+                    _uiState.update {
+                        it.copy(
+                            isProcessingVoiceCommand = false,
+                            lastVoiceResponseMessage = result.data.assistantMessage,
+                            voiceErrorMessage = null,
+                        )
+                    }
+                    executeVoiceIntent(result.data)
+                }
+
+                is AppResult.Error -> _uiState.update {
+                    it.copy(
+                        isProcessingVoiceCommand = false,
+                        voiceErrorMessage = result.message,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun executeVoiceIntent(command: VoiceCommandResult) {
+        when (command.intent) {
+            VoiceIntent.START_NIGHT -> {
+                if (!_uiState.value.isPlaying && _uiState.value.story != null) {
+                    togglePlayPause()
+                }
+            }
+
+            VoiceIntent.PAUSE -> {
+                if (_uiState.value.isPlaying) {
+                    togglePlayPause()
+                }
+            }
+
+            VoiceIntent.STOP -> completeSession()
+            VoiceIntent.NEXT_STORY -> generateNextStory(recordSkip = true)
+            VoiceIntent.PREVIOUS_CHUNK -> previousChunk()
+            VoiceIntent.REPEAT -> repeatChunk()
+            VoiceIntent.SHORTER -> {
+                val requestedMinutes = command.durationMinutes
+                if (requestedMinutes != null) {
+                    val safeSeconds = requestedMinutes.coerceIn(5, 240) * 60
+                    _uiState.update {
+                        it.copy(
+                            totalTimerSeconds = safeSeconds,
+                            remainingTimerSeconds = safeSeconds,
+                            isSessionCompleted = false,
+                        )
+                    }
+                } else {
+                    val reduced = (_uiState.value.remainingTimerSeconds - 15 * 60).coerceAtLeast(5 * 60)
+                    _uiState.update { it.copy(remainingTimerSeconds = reduced) }
+                }
+            }
+
+            VoiceIntent.LONGER -> addTimerMinutes(command.addMinutes ?: 15)
+            VoiceIntent.CALMER -> {
+                setNarrationStyle(NarrationStyle.WHISPERED)
+                setSpeed((_uiState.value.narrationSpeed - 0.10f).coerceAtLeast(0.75f))
+            }
+
+            VoiceIntent.SLOWER -> setSpeed(_uiState.value.narrationSpeed - 0.10f)
+            VoiceIntent.FASTER -> setSpeed(_uiState.value.narrationSpeed + 0.10f)
+            VoiceIntent.CHANGE_LANGUAGE -> {
+                val targetLang = command.languageCode
+                if (!targetLang.isNullOrBlank()) {
+                    switchLanguage(targetLang)
+                }
+            }
+
+            VoiceIntent.CHANGE_TOPIC -> {
+                loadGeneratedStory(
+                    allowCache = false,
+                    topic = command.topic,
+                    categoryKey = command.category,
+                )
+            }
+
+            VoiceIntent.UNKNOWN -> Unit
+        }
+    }
+
     fun completeSession() {
         timerJob?.cancel()
+        voiceInputEngine.stopListening()
         narrationEngine.stop()
         _uiState.update {
             it.copy(
                 isPlaying = false,
                 isSessionCompleted = true,
+                isVoiceSheetOpen = false,
                 remainingTimerSeconds = 0,
             )
         }
@@ -347,6 +554,7 @@ class SessionPlayerViewModel(
 
     override fun onCleared() {
         timerJob?.cancel()
+        voiceInputEngine.destroy()
         narrationEngine.shutdown()
         super.onCleared()
     }
@@ -355,7 +563,9 @@ class SessionPlayerViewModel(
         private val profileRepository: ProfileRepository,
         private val contentRepository: ContentRepository,
         private val recommendationRepository: RecommendationRepository,
+        private val voiceRepository: VoiceRepository,
         private val narrationEngine: NarrationEngine,
+        private val voiceInputEngine: VoiceInputEngine,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -363,7 +573,9 @@ class SessionPlayerViewModel(
                 profileRepository = profileRepository,
                 contentRepository = contentRepository,
                 recommendationRepository = recommendationRepository,
+                voiceRepository = voiceRepository,
                 narrationEngine = narrationEngine,
+                voiceInputEngine = voiceInputEngine,
             ) as T
     }
 }

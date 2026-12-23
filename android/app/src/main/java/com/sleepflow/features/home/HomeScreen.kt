@@ -29,6 +29,7 @@ import com.sleepflow.core.design.components.SleepFlowPrimaryButton
 import com.sleepflow.core.design.components.SleepFlowSecondaryButton
 import com.sleepflow.core.design.theme.SleepFlowSpacing
 import com.sleepflow.core.design.theme.SleepFlowTheme
+import com.sleepflow.domain.model.AppLanguage
 import com.sleepflow.domain.repository.ProfileRepository
 import java.util.Locale
 
@@ -117,8 +118,9 @@ fun HomeScreen(
                     Text(
                         text = String.format(
                             Locale.US,
-                            "Timer: %d min · %s (%.2fx) · %d topics",
+                            "Timer: %d min · %s · %s (%.2fx) · %d topics",
                             uiState.defaultSessionMinutes,
+                            AppLanguage.fromCode(uiState.languageCode).nativeLabel,
                             uiState.narrationStyle.displayName,
                             uiState.narrationSpeed,
                             uiState.interestCount,

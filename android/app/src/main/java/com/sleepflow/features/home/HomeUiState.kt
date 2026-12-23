@@ -5,6 +5,7 @@ import com.sleepflow.domain.model.SleepTimerPreset
 
 data class HomeUiState(
     val displayName: String? = null,
+    val languageCode: String = "en",
     val defaultSessionMinutes: Int = SleepTimerPreset.DEFAULT.minutes,
     val narrationStyle: NarrationStyle = NarrationStyle.CALM,
     val narrationSpeed: Float = 1.0f,

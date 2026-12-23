@@ -19,12 +19,28 @@ enum class ContentCategory(val key: String, val displayName: String) {
     }
 }
 
+enum class AppLanguage(val code: String, val displayName: String, val nativeLabel: String) {
+    ENGLISH("en", "English", "English"),
+    HINDI("hi", "Hindi", "हिन्दी (Hindi)");
+
+    companion object {
+        fun fromCode(code: String?): AppLanguage {
+            val normalized = code?.trim()?.lowercase()?.replace("_", "-") ?: return ENGLISH
+            return if (normalized == "hi" || normalized == "hi-in" || normalized == "hin" || normalized == "hindi") {
+                HINDI
+            } else {
+                ENGLISH
+            }
+        }
+    }
+}
+
 enum class NarrationStyle(val key: String, val displayName: String) {
     CALM("calm", "Calm"),
     WARM("warm", "Warm"),
     STORYTELLER("storyteller", "Storyteller"),
     DOCUMENTARY("documentary", "Documentary"),
-    WHISPERED("whispered", "Whispered");
+    WHISPERED("whispered", "Deep Sleep");
 
     companion object {
         fun fromKey(key: String): NarrationStyle =
@@ -89,6 +105,7 @@ data class ContentItem(
     val contentType: String = "story",
     val sourceType: String = "ai_generated",
     val durationSeconds: Int? = null,
+    val languageCode: String = "en",
     val narrationStyle: String? = null,
     val intensityLevel: String = "low",
     val sourceName: String? = null,
@@ -103,6 +120,43 @@ enum class FeedbackType(val key: String) {
     SKIP("skip"),
     RATING("rating"),
 }
+
+enum class VoiceIntent(val key: String) {
+    START_NIGHT("start_night"),
+    PAUSE("pause"),
+    STOP("stop"),
+    NEXT_STORY("next_story"),
+    PREVIOUS_CHUNK("previous_chunk"),
+    REPEAT("repeat"),
+    SHORTER("shorter"),
+    LONGER("longer"),
+    CALMER("calmer"),
+    SLOWER("slower"),
+    FASTER("faster"),
+    CHANGE_LANGUAGE("change_language"),
+    CHANGE_TOPIC("change_topic"),
+    UNKNOWN("unknown");
+
+    companion object {
+        fun fromKey(key: String?): VoiceIntent =
+            entries.firstOrNull { it.key.equals(key?.trim(), ignoreCase = true) } ?: UNKNOWN
+    }
+}
+
+data class VoiceCommandResult(
+    val commandId: String,
+    val transcript: String,
+    val intent: VoiceIntent,
+    val routingMode: String = "rule_based",
+    val confidence: Float? = null,
+    val executionStatus: String = "executed",
+    val category: String? = null,
+    val topic: String? = null,
+    val languageCode: String? = null,
+    val durationMinutes: Int? = null,
+    val addMinutes: Int? = null,
+    val assistantMessage: String = "",
+)
 
 data class RecommendedStory(
     val content: ContentItem,

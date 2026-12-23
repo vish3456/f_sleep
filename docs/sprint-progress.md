@@ -7,7 +7,7 @@
 | **Sprint 2** | Onboarding, `/api/v1/auth/*`, Personalization & MongoDB Profile APIs | **Complete** |
 | **Sprint 3** | AI Content Generation, Safety Checks, Content APIs & Android TTS Player | **Complete** |
 | **Sprint 4** | Recommendation Engine, Curated Public-Domain Content & Feedback | **Complete** |
-| Sprint 5 | Voice Interaction (SpeechRecognizer + Hybrid Intent Router) | Pending |
+| **Sprint 5** | Voice Interaction (SpeechRecognizer + Hybrid Intent Router) | **Complete** |
 | Sprint 6 | Media3 Playback & Sleep Session Management | Pending |
 | Sprint 7 | End-to-End Integration, Offline & Privacy Testing | Pending |
 | Sprint 8 | MVP Release Preparation | Pending |
@@ -43,16 +43,27 @@
 - [x] Android `testDebugUnitTest` (**14/14 passed**) + `assembleDebug` (`BUILD SUCCESSFUL`) verified.
 
 ## Sprint 4 Checklist
-- [x] Verified public-domain curated catalogue (`services/content/curated_seed.py` — 3 sources, 8 calm items with UUID5 IDs, `source_url`, and `attribution`) + `database/mongodb/seed_curated.py` CLI.
+- [x] Verified public-domain curated catalogue (`services/content/curated_seed.py` — 3 sources, 8 English + 8 Hindi calm items with UUID5 IDs, `source_url`, and `attribution`) + `database/mongodb/seed_curated.py` CLI.
 - [x] Deterministic weighted-scoring recommendation engine (`0.35*interest + 0.20*duration + 0.20*feedback + 0.15*novelty + 0.10*stage_style`) supporting `hybrid`, `curated`, and `ai_generated` modes.
 - [x] `FeedbackRepository` & `FeedbackService` persisting `user_feedback` and dynamically evolving `user_interests.preference_score` (`[0.05, 1.00]`).
 - [x] `/api/v1/recommendations`, `/api/v1/recommendations/next`, and `/api/v1/feedback` (`POST`/`GET`) routes mounted.
 - [x] Android `RecommendationRepositoryImpl`, personalized queue auto-loading in `SessionPlayerViewModel`, curated source attribution, personalization reason, **Like** / **Not for me** controls, skip tracking, and **Up next** preview card.
+- [x] Full Hindi (`hi`) language support end-to-end: normalized `en`/`hi` validation, Devanagari bedtime prompts (`PROMPT_VERSION = "v2"`), 33 Hindi fallback story templates, 8 Hindi public-domain curated items, Hindi safety patterns, and Android Language selector across Onboarding, Settings, Home, and Player.
+- [x] Sleep-inducing voice tuning (`SleepVoiceProfiles`): **Deep Sleep** (`whispered` wire key) & **Calm** presets with lower warm pitch, softer volume, adaptive stage deceleration, English/Devanagari sentence-boundary breathing pauses, and best installed calm voice selection.
+- [x] Long-form story upgrade (`PROMPT_VERSION = "v3"`, `CURATED_CATALOG_VERSION = 2`): 6–9 rich immersive chapters across AI generation (`maxOutputTokens = 6144`, `60s` timeout / `65s` Android read timeout), all 16 curated public-domain items (in-place MongoDB upgrade preserving `_id`/feedback), all 66 local fallback stories (33 EN + 33 HI), calibrated `1.75 w/s` duration estimates, and seamless all-night auto-advance playback until the final 90 seconds of the sleep timer.
 - [x] Fixed FastAPI `RequestValidationError` serialization via `jsonable_encoder` for Pydantic `@model_validator` errors.
 - [x] Backend `pytest` (**32/32 passed**) + live probe verified.
 - [x] Android `testDebugUnitTest` (**16/16 passed**) + `assembleDebug` (`BUILD SUCCESSFUL`) verified.
 
-## Sprint 5 Entry Checklist (Voice Interaction)
-1. Build hybrid backend intent router (`services/voice/`): deterministic rule-based commands + `AIProvider.classify_intent(...)` fallback.
-2. Add `POST /api/v1/sessions/{session_id}/commands` logging transcripts/intents (NO raw audio) in `voice_commands`.
-3. Add Android `SpeechRecognizer` wrapper with on-demand `RECORD_AUDIO` permission request (tap-to-talk only, zero background listening) and voice command overlay in `SessionPlayerScreen`.
+## Sprint 5 Checklist (Voice Interaction)
+- [x] Backend `schemas/voice.py` (14 `VoiceIntent` values, `RoutingMode`, `ExecutionStatus`, normalized language validation).
+- [x] Privacy-first `VoiceRepository` enforcing the exact 10 `voice_commands` keys (`additionalProperties: false`, zero raw audio fields, owner-scoped).
+- [x] Hybrid intent router (`services/voice/intent_router.py` + `voice_service.py`): deterministic English + Hindi rule-based matcher with strictly validated `AIProvider.classify_intent(...)` LLM fallback and graceful `fallback`/`unknown`/`ignored` degradation.
+- [x] Mounted `POST` and `GET /api/v1/sessions/{session_id}/commands` routes with Bearer JWT auth and updated `GeminiAIProvider.classify_intent(...)` schema prompt.
+- [x] Android `RECORD_AUDIO` permission + `RecognitionService` query, `VoiceDtos`, `VoiceRepositoryImpl`, `AndroidSpeechRecognizerEngine` (user-initiated tap-to-talk only, zero background listening, `en-US` / `hi-IN`).
+- [x] Midnight Minimal `ModalBottomSheet` in `SessionPlayerScreen` with privacy rationale, tap-to-speak button, live partial transcript, quick touch-command chips, text input alternative, and deterministic execution for all 14 intents.
+
+## Sprint 6 Entry Checklist (Media3 Playback & Sleep Session Management)
+1. Implement backend `/api/v1/sessions` CRUD + idempotency + completion + events (`sleep_sessions`, `session_queue`, `session_events`).
+2. Add Android Media3 `ExoPlayer` + `MediaSessionService` (`PlaybackService.kt`) with background playback, lock-screen/notification controls, gradual volume fade, and hard timer completion.
+3. Add Listening History & Session Completion screens.

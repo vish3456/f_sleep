@@ -19,6 +19,7 @@ import kotlin.math.roundToInt
 data class SettingsUiState(
     val email: String = "",
     val displayName: String? = null,
+    val languageCode: String = "en",
     val narrationStyle: NarrationStyle = NarrationStyle.CALM,
     val narrationSpeed: Float = 1.0f,
     val defaultSessionMinutes: Int = SleepTimerPreset.DEFAULT.minutes,
@@ -50,6 +51,7 @@ class SettingsViewModel(
                         it.copy(
                             email = p.email,
                             displayName = p.displayName,
+                            languageCode = p.languageCode,
                             narrationStyle = p.narrationStyle,
                             narrationSpeed = p.narrationSpeed,
                             defaultSessionMinutes = p.defaultSessionMinutes,
@@ -63,6 +65,10 @@ class SettingsViewModel(
                 }
             }
         }
+    }
+
+    fun selectLanguage(languageCode: String) {
+        _uiState.update { it.copy(languageCode = languageCode, statusMessage = null, errorMessage = null) }
     }
 
     fun selectStyle(style: NarrationStyle) {
@@ -87,6 +93,7 @@ class SettingsViewModel(
             when (
                 val result = profileRepository.updateProfile(
                     ProfileUpdate(
+                        languageCode = state.languageCode,
                         narrationStyle = state.narrationStyle,
                         narrationSpeed = state.narrationSpeed,
                         defaultSessionMinutes = state.defaultSessionMinutes,

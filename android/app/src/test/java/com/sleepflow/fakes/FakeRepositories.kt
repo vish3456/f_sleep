@@ -13,12 +13,16 @@ import com.sleepflow.domain.model.ProfileUpdate
 import com.sleepflow.domain.model.RecommendedStory
 import com.sleepflow.domain.model.SessionStage
 import com.sleepflow.domain.model.UserProfile
+import com.sleepflow.domain.model.VoiceCommandResult
 import com.sleepflow.domain.repository.AuthRepository
 import com.sleepflow.domain.repository.ContentRepository
 import com.sleepflow.domain.repository.ProfileRepository
 import com.sleepflow.domain.repository.RecommendationRepository
+import com.sleepflow.domain.repository.VoiceRepository
 import com.sleepflow.features.playback.NarrationEngine
 import com.sleepflow.features.playback.NarrationState
+import com.sleepflow.features.voice.VoiceInputEngine
+import com.sleepflow.features.voice.VoiceInputState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -90,6 +94,7 @@ class FakeProfileRepository(
         profile = profile.copy(
             displayName = update.displayName ?: profile.displayName,
             onboardingCompleted = update.onboardingCompleted ?: profile.onboardingCompleted,
+            languageCode = update.languageCode ?: profile.languageCode,
             defaultSessionMinutes = update.defaultSessionMinutes ?: profile.defaultSessionMinutes,
             narrationStyle = update.narrationStyle ?: profile.narrationStyle,
             narrationSpeed = update.narrationSpeed ?: profile.narrationSpeed,
@@ -162,14 +167,32 @@ class FakeNarrationEngine : NarrationEngine {
     override val state: StateFlow<NarrationState> = _state
 
     var spokenTexts = mutableListOf<String>()
+    var lastLanguageCode: String? = null
+    var lastStyle: NarrationStyle? = null
+    var lastStage: SessionStage? = null
     var stopCount = 0
     var shutdownCalled = false
     private var lastOnCompleted: (() -> Unit)? = null
 
-    override fun speak(text: String, speed: Float, utteranceId: String, onCompleted: () -> Unit) {
+    override fun speak(
+        text: String,
+        speed: Float,
+        utteranceId: String,
+        languageCode: String,
+        style: NarrationStyle,
+        stage: SessionStage,
+        onCompleted: () -> Unit,
+    ) {
         spokenTexts.add(text)
+        lastLanguageCode = languageCode
+        lastStyle = style
+        lastStage = stage
         lastOnCompleted = onCompleted
-        _state.value = NarrationState(isReady = true, isSpeaking = true)
+        _state.value = NarrationState(
+            isReady = true,
+            isSpeaking = true,
+            activeLanguageCode = languageCode,
+        )
     }
 
     fun triggerComplete() {
@@ -259,5 +282,62 @@ class FakeRecommendationRepository(
     ): AppResult<Unit> {
         submittedFeedback.add(contentId to feedbackType)
         return AppResult.Success(Unit)
+    }
+}
+
+class FakeVoiceRepository(
+    var responder: (String) -> AppResult<VoiceCommandResult> = { transcript ->
+        AppResult.Success(
+            VoiceCommandResult(
+                commandId = "cmd-1",
+                transcript = transcript,
+                intent = com.sleepflow.domain.model.VoiceIntent.UNKNOWN,
+                assistantMessage = "Heard: $transcript",
+            ),
+        )
+    },
+) : VoiceRepository {
+    val submittedTranscripts = mutableListOf<String>()
+
+    override suspend fun submitCommand(
+        sessionId: String,
+        transcript: String,
+        languageCode: String?,
+    ): AppResult<VoiceCommandResult> {
+        submittedTranscripts.add(transcript)
+        return responder(transcript)
+    }
+}
+
+class FakeVoiceInputEngine : VoiceInputEngine {
+    private val _state = MutableStateFlow(VoiceInputState(isAvailable = true))
+    override val state: StateFlow<VoiceInputState> = _state
+
+    var startListeningCalls = 0
+    var stopListeningCalls = 0
+    var destroyCalled = false
+    private var lastCallback: ((String) -> Unit)? = null
+
+    override fun startListening(languageCode: String, onTranscript: (String) -> Unit) {
+        startListeningCalls += 1
+        lastCallback = onTranscript
+        _state.value = VoiceInputState(isAvailable = true, isListening = true)
+    }
+
+    fun emitTranscript(text: String) {
+        val cb = lastCallback
+        lastCallback = null
+        _state.value = VoiceInputState(isAvailable = true, isListening = false, partialTranscript = text)
+        cb?.invoke(text)
+    }
+
+    override fun stopListening() {
+        stopListeningCalls += 1
+        _state.value = _state.value.copy(isListening = false)
+    }
+
+    override fun destroy() {
+        destroyCalled = true
+        stopListening()
     }
 }

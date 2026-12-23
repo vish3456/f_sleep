@@ -8,15 +8,27 @@ from pymongo import DESCENDING
 from pymongo.errors import DuplicateKeyError
 
 
+def _get_nested(doc: dict[str, Any], key: str) -> Any:
+    current: Any = doc
+    for part in key.split("."):
+        if isinstance(current, dict) and part in current:
+            current = current[part]
+        else:
+            return None
+    return current
+
+
 def _matches(doc: dict[str, Any], query: dict[str, Any]) -> bool:
     for key, expected in query.items():
-        actual = doc.get(key)
+        actual = _get_nested(doc, key) if "." in key else doc.get(key)
         if isinstance(expected, dict):
             if "$in" in expected and actual not in expected["$in"]:
                 return False
             if "$nin" in expected and actual in expected["$nin"]:
                 return False
             if "$lte" in expected and (actual is None or actual > expected["$lte"]):
+                return False
+            if "$gte" in expected and (actual is None or actual < expected["$gte"]):
                 return False
             if "$regex" in expected:
                 flags = re.IGNORECASE if "i" in str(expected.get("$options", "")) else 0
@@ -92,6 +104,7 @@ class InMemoryMongoDatabase:
             "content_sources": InMemoryCollection(unique_keys=[("_id",), ("name",)]),
             "content_items": InMemoryCollection(unique_keys=[("_id",)]),
             "user_feedback": InMemoryCollection(unique_keys=[("_id",)]),
+            "voice_commands": InMemoryCollection(unique_keys=[("_id",)]),
             "generation_jobs": InMemoryCollection(unique_keys=[("_id",)]),
             "generated_content": InMemoryCollection(
                 unique_keys=[("_id",), ("generation_job_id", "chunk_index")]

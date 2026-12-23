@@ -9,7 +9,11 @@ from pymongo import ASCENDING, DESCENDING
 from app.database.connection import DatabaseConnectionManager
 from app.database.dependencies import get_db_manager
 from app.repositories.base import UserScopedRepository
-from app.services.content.curated_seed import build_curated_items, build_curated_sources
+from app.services.content.curated_seed import (
+    CURATED_CATALOG_VERSION,
+    build_curated_items,
+    build_curated_sources,
+)
 
 
 def _utc_now() -> datetime:
@@ -108,6 +112,7 @@ class ContentRepository:
         chunks: list[str],
         safety_status: str,
         safety_report: dict[str, Any],
+        prompt_version: str | None = None,
     ) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
         now = _utc_now()
         content_item_doc: dict[str, Any] | None = None
@@ -140,6 +145,7 @@ class ContentRepository:
                     "job_id": str(job_id),
                     "chunk_count": len(chunks),
                     "provider": provider_name,
+                    "prompt_version": prompt_version,
                 },
                 "is_published": True,
                 "created_at": now,
@@ -179,6 +185,7 @@ class ContentRepository:
         narration_style: str,
         session_stage: str,
         exclude_content_ids: list[str] | None = None,
+        prompt_version: str | None = None,
     ) -> tuple[dict[str, Any], list[dict[str, Any]]] | None:
         query: dict[str, Any] = {
             "source_type": "ai_generated",
@@ -189,6 +196,8 @@ class ContentRepository:
             "narration_style": narration_style,
             "session_stage_fit": session_stage,
         }
+        if prompt_version:
+            query["generation_metadata.prompt_version"] = prompt_version
         if exclude_content_ids:
             query["_id"] = {"$nin": exclude_content_ids}
         items = await (
@@ -288,7 +297,7 @@ class ContentRepository:
         )
 
     async def ensure_curated_catalog_seeded(self) -> dict[str, int]:
-        """Idempotently seed verified public-domain sources and calm curated items."""
+        """Idempotently seed and upgrade verified public-domain sources and calm curated items."""
         now = _utc_now()
         sources_added = 0
         for source_doc in build_curated_sources(now):
@@ -297,12 +306,41 @@ class ContentRepository:
                 sources_added += 1
 
         items_added = 0
+        items_updated = 0
         for item_doc in build_curated_items(now):
-            if await self._db["content_items"].find_one({"_id": item_doc["_id"]}) is None:
+            existing = await self._db["content_items"].find_one({"_id": item_doc["_id"]})
+            if existing is None:
                 await self._db["content_items"].insert_one(item_doc)
                 items_added += 1
+            else:
+                existing_version = int(
+                    (existing.get("generation_metadata") or {}).get("catalog_version", 1)
+                )
+                if existing_version < CURATED_CATALOG_VERSION:
+                    await self._db["content_items"].update_one(
+                        {"_id": item_doc["_id"]},
+                        {
+                            "$set": {
+                                "title": item_doc["title"],
+                                "description": item_doc["description"],
+                                "content_text": item_doc["content_text"],
+                                "duration_seconds": item_doc["duration_seconds"],
+                                "narration_style": item_doc["narration_style"],
+                                "intensity_level": item_doc["intensity_level"],
+                                "session_stage_fit": item_doc["session_stage_fit"],
+                                "attribution": item_doc["attribution"],
+                                "generation_metadata": item_doc["generation_metadata"],
+                                "updated_at": now,
+                            }
+                        },
+                    )
+                    items_updated += 1
 
-        return {"sources_added": sources_added, "items_added": items_added}
+        return {
+            "sources_added": sources_added,
+            "items_added": items_added,
+            "items_updated": items_updated,
+        }
 
     async def list_candidates_for_recommendation(
         self,
