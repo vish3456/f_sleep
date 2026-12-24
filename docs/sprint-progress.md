@@ -109,5 +109,13 @@
 - [x] Added Android release ProGuard rules ([proguard-rules.pro](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/android/app/proguard-rules.pro)), bumped `versionName = "1.0.0-rc1"`, and authored [deployment-runbook.md](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/docs/deployment-runbook.md).
 - [x] Backend `pytest -v`: **67/67 passed** (17.21s); Android `gradlew.bat testDebugUnitTest assembleDebug`: **41/41 passed** (15 suites, 0 failures) & `BUILD SUCCESSFUL`.
 
+## Story-Based Video Generation Checklist
+- [x] Added optional `VIDEO_PROVIDER` (`ambient_cinema` | `veo` | `hybrid`), `VIDEO_MODEL_NAME` (`veo-2.0-generate-001`), and `VIDEO_ALLOW_STORYBOARD_FALLBACK` config + `.env.example`, and routed `/video` requests into the `"ai"` rate-limit bucket.
+- [x] Extended MongoDB Atlas schema to **22 collections** (18 user-owned + 4 shared) adding owner-scoped `story_videos` (unique `(user_id, content_id)`, cascade-deleted on `DELETE /api/v1/profile`).
+- [x] Built `backend/app/services/video/` (`StoryVideoProvider` ABC, bilingual EN/HI `storyboard.py`, zero-cost `AmbientCinemaVideoProvider`, `VeoVideoProvider` for Gemini API `predictLongRunning` + operation polling, and `StoryVideoService` handling both AI-generated and curated stories with honest fallback).
+- [x] Mounted `GET /api/v1/content/videos`, `POST /api/v1/content/{content_id}/video`, and `GET /api/v1/content/{content_id}/video` (with `/videos` before `/{content_id}`).
+- [x] Added `androidx.media3:media3-ui:1.5.1`, `StoryVideoDtos.kt`, `StoryVideoStage.kt` (live low-glare Compose `Canvas` animations for all 8 nocturnal atmospheres + looping muted Media3 `PlayerView` for Veo MP4 clips + fullscreen Cinema dialog + fade-out dimming), and **Story video** toggle chip inside `SessionPlayerScreen`.
+- [x] Backend `pytest -v`: **71/71 passed** (20.61s); Android `gradlew.bat testDebugUnitTest assembleDebug`: **42/42 passed** (15 suites, 0 failures) & `BUILD SUCCESSFUL`.
+
 ## Status
-All planned Universal SleepFlow phases (Sprints 1–6 + Universal Phases 3–6 & 8) are complete and verified. Next optional steps: live MongoDB Atlas `init_schema.py` bootstrap, live `YOUTUBE_API_KEY` / OAuth keys in `backend/.env`, commit/push Phase 8, and Android release signing.
+All planned Universal SleepFlow phases (Sprints 1–6, Universal Phases 3–6 & 8, adaptive Midnight Minimal app icon, live Render URL, and Story-Based Video Generation) are complete and verified. Next optional steps: commit/push Story Video Generation, re-run `init_schema.py` for `story_videos`, and optionally enable `VIDEO_PROVIDER=hybrid` when Veo billing is active on your Gemini key.

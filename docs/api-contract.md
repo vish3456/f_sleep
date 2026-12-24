@@ -192,6 +192,18 @@ All automation endpoints require `Authorization: Bearer <access-jwt>`.
 
 ---
 
+## Story Video Generation Endpoints (`/api/v1/content/*/video*`) — Implemented
+
+All story video endpoints require `Authorization: Bearer <access-jwt>`.
+
+| Method | Path | Summary |
+|---|---|---|
+| `GET` | `/api/v1/content/videos` | Lists the authenticated user's generated story videos (newest first, owner-isolated). |
+| `POST` | `/api/v1/content/{content_id}/video` | Generates or returns cached chapter-synced **Ambient Story Cinema** (`render_mode: ambient_cinema`, zero cloud cost) or starts a long-running **Google Veo** MP4 render (`render_mode: veo_clip`) with honest fallback disclosure if unavailable. |
+| `GET` | `/api/v1/content/{content_id}/video` | Returns stored story video; if `status == "rendering"`, polls Google Veo operation status and transitions to `ready` + `video_url` once completed. |
+
+---
+
 ## Shared Enums
 - **`ContentCategory` (11):** `science_and_technology`, `history`, `mystery`, `space_and_astronomy`, `psychology`, `philosophy`, `mythology`, `fiction_and_storytelling`, `general_knowledge`, `nature_and_wildlife`, `educational_podcasts`
 - **`NarrationStyle` (5):** `calm`, `warm`, `storyteller`, `documentary`, `whispered` *(displayed on Android as **Deep Sleep** with ultra-slow, low-pitch, breath-paced TTS tuning)*

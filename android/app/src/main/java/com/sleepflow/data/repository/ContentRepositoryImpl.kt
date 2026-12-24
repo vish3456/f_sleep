@@ -4,10 +4,12 @@ import com.sleepflow.core.common.AppResult
 import com.sleepflow.core.network.ApiErrorParser
 import com.sleepflow.data.remote.SleepFlowApi
 import com.sleepflow.data.remote.dto.ContentGenerateRequestDto
+import com.sleepflow.data.remote.dto.StoryVideoGenerateRequestDto
 import com.sleepflow.domain.model.ContentItem
 import com.sleepflow.domain.model.GeneratedStoryResult
 import com.sleepflow.domain.model.NarrationStyle
 import com.sleepflow.domain.model.SessionStage
+import com.sleepflow.domain.model.StoryVideo
 import com.sleepflow.domain.repository.AuthRepository
 import com.sleepflow.domain.repository.ContentRepository
 import retrofit2.HttpException
@@ -43,6 +45,25 @@ class ContentRepositoryImpl(
     override suspend fun listContent(limit: Int): AppResult<List<ContentItem>> = withSingleRefresh {
         api.listContent(limit = limit).items.map { it.toDomain() }
     }
+
+    override suspend fun generateStoryVideo(
+        contentId: String,
+        renderMode: String,
+        aspectRatio: String,
+    ): AppResult<StoryVideo> = withSingleRefresh {
+        api.generateStoryVideo(
+            contentId = contentId,
+            request = StoryVideoGenerateRequestDto(
+                renderMode = renderMode,
+                aspectRatio = aspectRatio,
+            ),
+        ).toDomain()
+    }
+
+    override suspend fun getStoryVideo(contentId: String): AppResult<StoryVideo> =
+        withSingleRefresh {
+            api.getStoryVideo(contentId = contentId).toDomain()
+        }
 
     private suspend fun <T> withSingleRefresh(block: suspend () -> T): AppResult<T> {
         return try {

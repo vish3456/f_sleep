@@ -64,6 +64,7 @@ def classify_rate_limit_bucket(path: str) -> tuple[str, int] | None:
         return ("auth", settings.rate_limit_auth_per_minute)
     if (
         rel.startswith("/content/generate")
+        or rel.endswith("/video")
         or rel.startswith("/automation/execute")
         or "/commands" in rel
     ):

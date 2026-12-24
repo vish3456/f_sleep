@@ -40,6 +40,11 @@ class Settings(BaseSettings):
     ai_max_retries: int = 2
     gemini_api_key: str = ""
 
+    # Story-based video generation (ambient_cinema | veo | hybrid).
+    video_provider: str = "ambient_cinema"
+    video_model_name: str = "veo-2.0-generate-001"
+    video_allow_storyboard_fallback: bool = True
+
     # Universal provider integrations (backend-only secrets; never expose to Android).
     token_encryption_key: str = ""
     oauth_redirect_base_url: str = "https://f-sleep.onrender.com"
@@ -78,6 +83,12 @@ class Settings(BaseSettings):
         if self.ai_provider.lower() == "gemini":
             return bool(self.gemini_api_key.strip())
         return False
+
+    @property
+    def is_cloud_video_configured(self) -> bool:
+        return self.video_provider.lower() in {"veo", "hybrid"} and bool(
+            self.gemini_api_key.strip()
+        )
 
     @property
     def is_youtube_configured(self) -> bool:

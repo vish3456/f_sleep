@@ -7,7 +7,7 @@ SleepFlow is an AI-powered, Android-first bedtime companion designed to eliminat
 ## Architecture
 - **Android (`android/`)** — Native Kotlin + Jetpack Compose + Material 3 + MVVM / Clean Architecture. Owns UI, permissions, user-initiated voice capture, playback, timers, and local persistence.
 - **Backend (`backend/`)** — Python + FastAPI modular monolith (`api`, `core`, `database`, `models`, `schemas`, `repositories`, `services`). Owns FastAPI JWT authentication (Argon2id password hashing), user profiles, content intelligence, recommendations, voice command interpretation, and session orchestration.
-- **Database (`database/mongodb/`)** — **MongoDB Atlas** accessed via PyMongo `AsyncMongoClient`, with `$jsonSchema` validation, compound/unique/partial indexes, Atlas Vector Search readiness (768-dim cosine index), and strict application-layer user isolation (`UserScopedRepository`) across all 21 collections (17 user-owned + 4 shared).
+- **Database (`database/mongodb/`)** — **MongoDB Atlas** accessed via PyMongo `AsyncMongoClient`, with `$jsonSchema` validation, compound/unique/partial indexes, Atlas Vector Search readiness (768-dim cosine index), and strict application-layer user isolation (`UserScopedRepository`) across all 22 collections (18 user-owned + 4 shared).
 - **Storage (`backend/app/services/storage/`)** — Pluggable `StorageProvider` interface (`LocalDiskStorageProvider` for dev; S3 / Cloudflare R2 adapter slot for production).
 - **AI Layer (`backend/app/services/ai/`)** — Interchangeable `AIProvider` interface so Gemini or another LLM provider can be swapped without coupling domain logic.
 
@@ -55,7 +55,7 @@ uvicorn app.main:app --reload
 
 ## MongoDB Atlas Schema Bootstrap
 1. Set `MONGODB_URI`, `MONGODB_DB_NAME=sleepflow`, and a random 32+ char `JWT_SECRET_KEY` in `backend/.env`.
-2. From `sleepflow-starter-kit/`, apply `$jsonSchema` validators and indexes for all 21 collections:
+2. From `sleepflow-starter-kit/`, apply `$jsonSchema` validators and indexes for all 22 collections:
    ```powershell
    .\backend\.venv\Scripts\python.exe .\database\mongodb\init_schema.py
    ```
@@ -88,6 +88,7 @@ Copy `backend/.env.example` to `backend/.env`. Never commit `.env` or secrets. K
 - **Universal Phase 5 — Universal Provider Integrations:** Complete (19-collection schema with `connected_accounts` & `provider_capabilities`, `ContentProvider` registry, Fernet-encrypted OAuth tokens + signed JWT `state` callbacks, zero-OAuth SSRF/XXE-safe **RSS & Podcasts** adapter, capability-honest **YouTube** & **Spotify** adapters, `/api/v1/integrations/*`, Android **Connected Apps** screen — 16 screens total).
 - **Universal Phase 6 — Exhausted Mode & Universal Automation Engine:** Complete (21-collection schema with `automation_preferences` & `automation_events`, official YouTube Data API v3 search via optional `YOUTUBE_API_KEY` or OAuth token, transparent bedtime ranking + Shorts filter + avoided-topic penalty, saved-library & smart-search fallback, `/api/v1/automation/*`, Home toggle & Android **Exhausted Mode** screen — 17 screens total).
 - **Universal Phase 8 — Testing & Production Readiness:** Complete (sliding-window rate limiting + security headers, Android `DataStoreOfflineCacheStore` for offline profile & story continuity, ProGuard release rules, hardening test suites, and [deployment-runbook.md](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/docs/deployment-runbook.md)).
+- **Story-Based Video Generation:** Complete (22-collection schema with `story_videos`, bilingual EN/HI storyboard director, zero-cost **Ambient Story Cinema** rendered live in Compose `Canvas` synced to every chapter, interchangeable **Google Veo** MP4 adapter via Media3 `PlayerView` with graceful fallback, `/api/v1/content/{id}/video` & `/videos`, and **Story video** / fullscreen controls inside `SessionPlayerScreen`).
 
 ## Product Guardrails
 - Inactivity is **not** proof of sleep.

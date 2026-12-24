@@ -7,7 +7,7 @@ SleepFlow uses **MongoDB Atlas** accessed through the official **PyMongo `AsyncM
 - Idempotent bootstrap CLI: [init_schema.py](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/database/mongodb/init_schema.py)
 - Atlas Vector Search definition: [atlas_vector_index.json](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/database/mongodb/atlas_vector_index.json)
 
-## Domain Collections (21 Total)
+## Domain Collections (22 Total)
 
 ### Identity (User-Owned)
 | Collection | Owner Field | Key Fields & Constraints | Indexes |
@@ -68,8 +68,13 @@ SleepFlow uses **MongoDB Atlas** accessed through the official **PyMongo `AsyncM
 | `automation_preferences` | `user_id` (user-owned) | `_id`, `user_id`, `exhausted_mode_enabled`, `automation_mode` (`assisted`/`automatic`/`smart_hybrid`), `preferred_provider` (`youtube`/`sleepflow`/`hybrid`), `auto_handoff_youtube`, `max_video_duration_minutes` (5–240), `allow_native_fallback`, `created_at`, `updated_at` | Unique `user_id` |
 | `automation_events` | `user_id` (user-owned) | `_id`, `user_id`, `session_id`, `automation_mode`, `trigger`, `search_query`, `selected_provider`, `selected_content_id`, `selected_title`, `handoff_url`, `status` (`planned`/`executed`/`handed_off`/`fallback_native`/`stopped`/`failed`), `reason`, `metadata`, `created_at` | `(user_id, created_at DESC)` |
 
+### Story Video Generation
+| Collection | Owner Field | Key Fields & Constraints | Indexes |
+|---|---|---|---|
+| `story_videos` | `user_id` (user-owned) | `_id`, `user_id`, `content_id`, `title`, `language_code`, `provider` (`ambient_cinema`/`veo`), `model_name`, `render_mode` (`ambient_cinema`/`veo_clip`), `status` (`ready`/`rendering`/`failed`), `aspect_ratio` (`16:9`/`9:16`), `total_duration_seconds`, `video_url`, `external_operation_name`, `scenes` (chapter-synced atmosphere, palette, motion, caption, visual prompt), `disclosure`, `error_message`, `created_at`, `updated_at` | Unique `(user_id, content_id)`, `(user_id, created_at DESC)` |
+
 ## User Data Isolation (Replacing Database RLS)
-All 17 user-owned collections must be queried and written through [UserScopedRepository](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/backend/app/repositories/base.py). It copies caller filters and **unconditionally overwrites** the owner field (`user_id`, or `_id` for `users`) with the verified JWT `AuthenticatedUser.user_id`.
+All 18 user-owned collections must be queried and written through [UserScopedRepository](file:///c:/Users/rajpu/OneDrive/Desktop/s_flow/sleepflow-starter-kit/backend/app/repositories/base.py). It copies caller filters and **unconditionally overwrites** the owner field (`user_id`, or `_id` for `users`) with the verified JWT `AuthenticatedUser.user_id`.
 
 ## Verification Status
 Validators, indexes, isolation guard, and `atlas_vector_index.json` are verified locally by `backend/tests/test_mongodb_schema.py`. Run `database/mongodb/init_schema.py` against your MongoDB Atlas cluster once `MONGODB_URI` is configured in `backend/.env`.

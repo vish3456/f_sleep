@@ -24,6 +24,8 @@ import com.sleepflow.domain.model.RecommendedStory
 import com.sleepflow.domain.model.SavedContentItem
 import com.sleepflow.domain.model.SessionStage
 import com.sleepflow.domain.model.SleepSessionSummary
+import com.sleepflow.domain.model.StoryVideo
+import com.sleepflow.domain.model.StoryVideoScene
 import com.sleepflow.domain.model.UserInterestIntelligence
 import com.sleepflow.domain.model.UserProfile
 import com.sleepflow.domain.model.VoiceCommandResult
@@ -178,6 +180,42 @@ class FakeContentRepository(
 
     override suspend fun listContent(limit: Int): AppResult<List<ContentItem>> =
         nextError?.let { AppResult.Error(it) } ?: AppResult.Success(listOf(nextStory.content))
+
+    var generateVideoCalls = 0
+    override suspend fun generateStoryVideo(
+        contentId: String,
+        renderMode: String,
+        aspectRatio: String,
+    ): AppResult<StoryVideo> {
+        generateVideoCalls += 1
+        nextError?.let { return AppResult.Error(it) }
+        return AppResult.Success(
+            StoryVideo(
+                videoId = "vid-$contentId",
+                contentId = contentId,
+                title = "Story Video for $contentId",
+                provider = "ambient_cinema",
+                renderMode = "ambient_cinema",
+                status = "ready",
+                aspectRatio = aspectRatio,
+                totalDurationSeconds = 180,
+                scenes = listOf(
+                    StoryVideoScene(
+                        chunkIndex = 0,
+                        sceneTitle = "Quiet Starfield",
+                        caption = "Soft starlight drifts past.",
+                        visualPrompt = "Calm night sky",
+                        atmosphere = "starfield",
+                        palette = listOf("#070A16", "#141B38", "#C4BCFF"),
+                    ),
+                ),
+                disclosure = "Rendered as interactive Ambient Story Cinema.",
+            ),
+        )
+    }
+
+    override suspend fun getStoryVideo(contentId: String): AppResult<StoryVideo> =
+        generateStoryVideo(contentId = contentId)
 }
 
 class FakeNarrationEngine : NarrationEngine {

@@ -418,3 +418,30 @@ data class AutomationStatus(
     val lastEvent: AutomationEventItem? = null,
     val recentEvents: List<AutomationEventItem> = emptyList(),
 )
+
+data class StoryVideoScene(
+    val chunkIndex: Int,
+    val sceneTitle: String,
+    val caption: String,
+    val visualPrompt: String,
+    val atmosphere: String,
+    val palette: List<String> = emptyList(),
+    val motionStyle: String = "slow_drift",
+    val durationSeconds: Int = 60,
+)
+
+data class StoryVideo(
+    val videoId: String,
+    val contentId: String,
+    val title: String,
+    val languageCode: String = "en",
+    val provider: String = "ambient_cinema",
+    val modelName: String = "",
+    val renderMode: String = "ambient_cinema",
+    val status: String = "ready",
+    val aspectRatio: String = "16:9",
+    val totalDurationSeconds: Int = 60,
+    val videoUrl: String? = null,
+    val scenes: List<StoryVideoScene> = emptyList(),
+    val disclosure: String? = null,
+)

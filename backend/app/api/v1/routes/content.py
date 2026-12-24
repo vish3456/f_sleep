@@ -18,6 +18,11 @@ from app.schemas.shared_content import (
     SavedContentUpdateRequest,
     SharedContentCreateRequest,
 )
+from app.schemas.video import (
+    StoryVideoGenerateRequest,
+    StoryVideoListResponse,
+    StoryVideoResponse,
+)
 from app.services.content.shared_content_service import (
     SharedContentService,
     get_shared_content_service,
@@ -25,6 +30,10 @@ from app.services.content.shared_content_service import (
 from app.services.generation.generation_service import (
     GenerationService,
     get_generation_service,
+)
+from app.services.video.video_service import (
+    StoryVideoService,
+    get_story_video_service,
 )
 
 router = APIRouter()
@@ -112,6 +121,35 @@ async def delete_saved_content(
     service: SharedContentService = Depends(get_shared_content_service),
 ) -> SavedContentDeleteResponse:
     return await service.delete_saved(current_user.user_id, saved_id)
+
+
+# Register static /videos route BEFORE /{content_id} so UUID parsing never collides.
+@router.get("/videos", response_model=StoryVideoListResponse)
+async def list_story_videos(
+    limit: int = Query(default=20, ge=1, le=100),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: StoryVideoService = Depends(get_story_video_service),
+) -> StoryVideoListResponse:
+    return await service.list_videos(current_user.user_id, limit=limit)
+
+
+@router.post("/{content_id}/video", response_model=StoryVideoResponse)
+async def generate_story_video(
+    content_id: UUID,
+    payload: StoryVideoGenerateRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: StoryVideoService = Depends(get_story_video_service),
+) -> StoryVideoResponse:
+    return await service.generate_or_get_video(current_user.user_id, content_id, payload)
+
+
+@router.get("/{content_id}/video", response_model=StoryVideoResponse)
+async def get_story_video(
+    content_id: UUID,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: StoryVideoService = Depends(get_story_video_service),
+) -> StoryVideoResponse:
+    return await service.get_video(current_user.user_id, content_id)
 
 
 @router.get("/{content_id}", response_model=ContentDetailResponse)

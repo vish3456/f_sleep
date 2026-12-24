@@ -6,6 +6,7 @@ import com.sleepflow.domain.model.NarrationStyle
 import com.sleepflow.domain.model.RecommendedStory
 import com.sleepflow.domain.model.SessionStage
 import com.sleepflow.domain.model.SleepTimerPreset
+import com.sleepflow.domain.model.StoryVideo
 import java.util.Locale
 import java.util.UUID
 
@@ -18,6 +19,11 @@ data class SessionPlayerUiState(
     val feedbackState: FeedbackType? = null,
     val feedbackConfirmation: String? = null,
     val isCurrentStorySaved: Boolean = false,
+    val storyVideo: StoryVideo? = null,
+    val isGeneratingVideo: Boolean = false,
+    val isVideoVisible: Boolean = false,
+    val isVideoFullscreen: Boolean = false,
+    val videoErrorMessage: String? = null,
     val currentChunkIndex: Int = 0,
     val isPlaying: Boolean = false,
     val isFadingOut: Boolean = false,

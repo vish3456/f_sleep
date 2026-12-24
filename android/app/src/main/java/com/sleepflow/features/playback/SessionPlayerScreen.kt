@@ -149,6 +149,8 @@ fun SessionPlayerRoute(
         onLikeClick = viewModel::likeCurrentStory,
         onDislikeClick = viewModel::dislikeCurrentStory,
         onSaveClick = viewModel::saveCurrentStory,
+        onToggleStoryVideo = viewModel::toggleStoryVideo,
+        onToggleVideoFullscreen = viewModel::toggleVideoFullscreen,
         onToggleTranscript = viewModel::toggleTranscript,
         onOpenVoiceSheet = viewModel::openVoiceSheet,
         onDismissVoiceSheet = viewModel::closeVoiceSheet,
@@ -178,6 +180,8 @@ fun SessionPlayerScreen(
     onLikeClick: () -> Unit,
     onDislikeClick: () -> Unit,
     onSaveClick: () -> Unit = {},
+    onToggleStoryVideo: () -> Unit = {},
+    onToggleVideoFullscreen: () -> Unit = {},
     onToggleTranscript: () -> Unit,
     onOpenVoiceSheet: () -> Unit = {},
     onDismissVoiceSheet: () -> Unit = {},
@@ -328,6 +332,40 @@ fun SessionPlayerScreen(
                         }
                     }
 
+                    if (uiState.isVideoVisible) {
+                        Spacer(Modifier.height(SleepFlowSpacing.md))
+                        if (uiState.isGeneratingVideo) {
+                            StoryVideoLoadingCard()
+                        } else if (uiState.storyVideo != null) {
+                            StoryVideoStage(
+                                video = uiState.storyVideo,
+                                currentChunkIndex = uiState.currentChunkIndex,
+                                stage = uiState.currentStage,
+                                isPlaying = uiState.isPlaying,
+                                isFadingOut = uiState.isFadingOut,
+                                onToggleFullscreen = onToggleVideoFullscreen,
+                            )
+                            uiState.storyVideo.disclosure?.let { note ->
+                                Spacer(Modifier.height(SleepFlowSpacing.xs))
+                                Text(
+                                    text = note,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
+                        uiState.videoErrorMessage?.let { err ->
+                            Spacer(Modifier.height(SleepFlowSpacing.xs))
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+
                     Spacer(Modifier.height(SleepFlowSpacing.md))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -392,6 +430,11 @@ fun SessionPlayerScreen(
                             label = if (uiState.isCurrentStorySaved) "Saved" else "Save",
                             selected = uiState.isCurrentStorySaved,
                             onClick = onSaveClick,
+                        )
+                        SleepFlowSelectableChip(
+                            label = if (uiState.isVideoVisible) "Hide video" else "Story video",
+                            selected = uiState.isVideoVisible,
+                            onClick = onToggleStoryVideo,
                         )
                     }
                     uiState.feedbackConfirmation?.let { msg ->
@@ -508,6 +551,21 @@ fun SessionPlayerScreen(
                 Spacer(Modifier.height(SleepFlowSpacing.lg))
             }
         }
+    }
+
+    if (uiState.isVideoFullscreen && uiState.storyVideo != null) {
+        StoryVideoFullscreenDialog(
+            video = uiState.storyVideo,
+            currentChunkIndex = uiState.currentChunkIndex,
+            chunkCount = uiState.chunkCount,
+            stage = uiState.currentStage,
+            isPlaying = uiState.isPlaying,
+            isFadingOut = uiState.isFadingOut,
+            onDismiss = onToggleVideoFullscreen,
+            onTogglePlayPause = onTogglePlayPause,
+            onPreviousChunk = onPreviousChunk,
+            onNextChunk = onNextChunk,
+        )
     }
 
     if (uiState.isVoiceSheetOpen) {

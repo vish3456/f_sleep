@@ -39,6 +39,8 @@ REQUIRED_COLLECTIONS: list[str] = [
     # Automation (Phase 6)
     "automation_preferences",
     "automation_events",
+    # Story Video Generation
+    "story_videos",
 ]
 
 USER_OWNED_COLLECTIONS: frozenset[str] = frozenset(
@@ -60,6 +62,7 @@ USER_OWNED_COLLECTIONS: frozenset[str] = frozenset(
         "connected_accounts",
         "automation_preferences",
         "automation_events",
+        "story_videos",
     }
 )
 
@@ -620,6 +623,41 @@ COLLECTION_VALIDATORS: dict[str, dict[str, Any]] = {
             "created_at": _DATE_SCHEMA,
         },
     ),
+    "story_videos": _validator(
+        [
+            "_id",
+            "user_id",
+            "content_id",
+            "title",
+            "provider",
+            "render_mode",
+            "status",
+            "aspect_ratio",
+            "scenes",
+            "created_at",
+            "updated_at",
+        ],
+        {
+            "_id": _UUID_SCHEMA,
+            "user_id": _UUID_SCHEMA,
+            "content_id": _UUID_SCHEMA,
+            "title": {"bsonType": "string", "minLength": 1, "maxLength": 240},
+            "language_code": {"bsonType": "string", "minLength": 2, "maxLength": 10},
+            "provider": {"enum": ["ambient_cinema", "veo"]},
+            "model_name": {"bsonType": "string", "minLength": 1},
+            "render_mode": {"enum": ["ambient_cinema", "veo_clip"]},
+            "status": {"enum": ["ready", "rendering", "failed"]},
+            "aspect_ratio": {"enum": ["16:9", "9:16"]},
+            "total_duration_seconds": {"bsonType": "int", "minimum": 1},
+            "video_url": _NULLABLE_STR,
+            "external_operation_name": _NULLABLE_STR,
+            "scenes": {"bsonType": "array", "items": {"bsonType": "object"}},
+            "disclosure": _NULLABLE_STR,
+            "error_message": _NULLABLE_STR,
+            "created_at": _DATE_SCHEMA,
+            "updated_at": _DATE_SCHEMA,
+        },
+    ),
 }
 
 COLLECTION_INDEXES: dict[str, list[IndexModel]] = {
@@ -785,6 +823,17 @@ COLLECTION_INDEXES: dict[str, list[IndexModel]] = {
         IndexModel(
             [("user_id", ASCENDING), ("created_at", DESCENDING)],
             name="idx_automation_events_user_created",
+        ),
+    ],
+    "story_videos": [
+        IndexModel(
+            [("user_id", ASCENDING), ("content_id", ASCENDING)],
+            unique=True,
+            name="uniq_story_videos_user_content",
+        ),
+        IndexModel(
+            [("user_id", ASCENDING), ("created_at", DESCENDING)],
+            name="idx_story_videos_user_created",
         ),
     ],
 }

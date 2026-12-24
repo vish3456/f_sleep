@@ -132,6 +132,9 @@ class InMemoryMongoDatabase:
                 unique_keys=[("_id",), ("user_id",)]
             ),
             "automation_events": InMemoryCollection(unique_keys=[("_id",)]),
+            "story_videos": InMemoryCollection(
+                unique_keys=[("_id",), ("user_id", "content_id")]
+            ),
         }
 
     def __getitem__(self, name: str) -> InMemoryCollection:

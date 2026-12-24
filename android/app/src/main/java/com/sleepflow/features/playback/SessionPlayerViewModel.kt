@@ -190,6 +190,8 @@ class SessionPlayerViewModel(
                 feedbackState = null,
                 feedbackConfirmation = null,
                 isCurrentStorySaved = false,
+                storyVideo = null,
+                videoErrorMessage = null,
                 currentChunkIndex = 0,
                 isStoryFinished = false,
                 playedContentIds = (current.playedContentIds + item.content.contentId).distinct().takeLast(50),
@@ -199,6 +201,9 @@ class SessionPlayerViewModel(
             )
         }
         logSessionEvent("item_started", item.content.contentId)
+        if (_uiState.value.isVideoVisible) {
+            loadVideoForCurrentStory()
+        }
         speakCurrentChunk()
     }
 
@@ -266,12 +271,17 @@ class SessionPlayerViewModel(
                             currentReason = "Generated for tonight's session",
                             feedbackState = null,
                             feedbackConfirmation = null,
+                            storyVideo = null,
+                            videoErrorMessage = null,
                             currentChunkIndex = 0,
                             isStoryFinished = false,
                             playedContentIds = (current.playedContentIds + loaded.content.contentId).distinct().takeLast(50),
                             playedTitles = (current.playedTitles + loaded.content.title).distinct().takeLast(50),
                             errorMessage = null,
                         )
+                    }
+                    if (_uiState.value.isVideoVisible) {
+                        loadVideoForCurrentStory()
                     }
                     speakCurrentChunk()
                 }
@@ -658,6 +668,49 @@ class SessionPlayerViewModel(
         }
     }
 
+    fun toggleStoryVideo() {
+        val state = _uiState.value
+        if (state.isVideoVisible) {
+            _uiState.update { it.copy(isVideoVisible = false, isVideoFullscreen = false) }
+            return
+        }
+        _uiState.update { it.copy(isVideoVisible = true, videoErrorMessage = null) }
+        val activeId = state.story?.content?.contentId
+        if (activeId != null && state.storyVideo?.contentId != activeId) {
+            loadVideoForCurrentStory()
+        }
+    }
+
+    fun toggleVideoFullscreen() {
+        _uiState.update {
+            if (it.storyVideo != null) it.copy(isVideoFullscreen = !it.isVideoFullscreen) else it
+        }
+    }
+
+    fun closeStoryVideo() {
+        _uiState.update { it.copy(isVideoVisible = false, isVideoFullscreen = false) }
+    }
+
+    private fun loadVideoForCurrentStory() {
+        val contentId = _uiState.value.story?.content?.contentId ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isGeneratingVideo = true, videoErrorMessage = null) }
+            when (val res = contentRepository.generateStoryVideo(contentId = contentId)) {
+                is AppResult.Success -> _uiState.update { current ->
+                    if (current.story?.content?.contentId == contentId) {
+                        current.copy(isGeneratingVideo = false, storyVideo = res.data)
+                    } else {
+                        current.copy(isGeneratingVideo = false)
+                    }
+                }
+
+                is AppResult.Error -> _uiState.update {
+                    it.copy(isGeneratingVideo = false, videoErrorMessage = res.message)
+                }
+            }
+        }
+    }
+
     fun completeSession(stoppedByUser: Boolean = false) {
         timerJob?.cancel()
         voiceInputEngine.stopListening()
@@ -680,6 +733,7 @@ class SessionPlayerViewModel(
                 isFadingOut = false,
                 isSessionCompleted = true,
                 isVoiceSheetOpen = false,
+                isVideoFullscreen = false,
                 remainingTimerSeconds = 0,
             )
         }

@@ -45,6 +45,8 @@ import com.sleepflow.data.remote.dto.SessionEventCreateRequestDto
 import com.sleepflow.data.remote.dto.SessionListResponseDto
 import com.sleepflow.data.remote.dto.SessionUpdateRequestDto
 import com.sleepflow.data.remote.dto.SharedContentCreateRequestDto
+import com.sleepflow.data.remote.dto.StoryVideoGenerateRequestDto
+import com.sleepflow.data.remote.dto.StoryVideoResponseDto
 import com.sleepflow.data.remote.dto.UserInterestProfileResponseDto
 import com.sleepflow.data.remote.dto.VoiceCommandRequestDto
 import com.sleepflow.data.remote.dto.VoiceCommandResponseDto
@@ -210,4 +212,15 @@ interface SleepFlowApi {
 
     @POST("automation/stop")
     suspend fun stopAutomation(): AutomationStopResponseDto
+
+    @POST("content/{contentId}/video")
+    suspend fun generateStoryVideo(
+        @Path("contentId") contentId: String,
+        @Body request: StoryVideoGenerateRequestDto,
+    ): StoryVideoResponseDto
+
+    @GET("content/{contentId}/video")
+    suspend fun getStoryVideo(
+        @Path("contentId") contentId: String,
+    ): StoryVideoResponseDto
 }

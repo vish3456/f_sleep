@@ -338,4 +338,29 @@ class SessionPlayerViewModelTest {
         assertTrue(vm.uiState.value.isCurrentStorySaved)
         assertEquals(listOf("rec-1"), savedRepo.savedStoryIds)
     }
+
+    @Test
+    fun toggleStoryVideo_loadsScenesAndRefreshesOnNextStory() = runTest {
+        val contentRepo = FakeContentRepository()
+        val vm = createViewModel(contentRepo = contentRepo)
+        advanceUntilIdle()
+
+        vm.toggleStoryVideo()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isVideoVisible)
+        assertEquals("rec-1", vm.uiState.value.storyVideo?.contentId)
+        assertEquals(1, contentRepo.generateVideoCalls)
+
+        vm.toggleVideoFullscreen()
+        assertTrue(vm.uiState.value.isVideoFullscreen)
+
+        vm.generateNextStory()
+        advanceUntilIdle()
+        assertEquals("rec-2", vm.uiState.value.storyVideo?.contentId)
+        assertEquals(2, contentRepo.generateVideoCalls)
+
+        vm.toggleStoryVideo()
+        assertFalse(vm.uiState.value.isVideoVisible)
+        assertFalse(vm.uiState.value.isVideoFullscreen)
+    }
 }
