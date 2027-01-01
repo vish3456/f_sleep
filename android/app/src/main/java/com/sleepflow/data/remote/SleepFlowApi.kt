@@ -9,6 +9,11 @@ import com.sleepflow.data.remote.dto.AutomationPreferencesDto
 import com.sleepflow.data.remote.dto.AutomationPreferencesUpdateRequestDto
 import com.sleepflow.data.remote.dto.AutomationStatusResponseDto
 import com.sleepflow.data.remote.dto.AutomationStopResponseDto
+import com.sleepflow.data.remote.dto.BanditPickRequestDto
+import com.sleepflow.data.remote.dto.BanditPickResponseDto
+import com.sleepflow.data.remote.dto.BedtimeReasonRequestDto
+import com.sleepflow.data.remote.dto.BedtimeReasonResponseDto
+import com.sleepflow.data.remote.dto.ConstellationResponseDto
 import com.sleepflow.data.remote.dto.ContentGenerateRequestDto
 import com.sleepflow.data.remote.dto.ContentGenerateResponseDto
 import com.sleepflow.data.remote.dto.ContentListResponseDto
@@ -42,14 +47,18 @@ import com.sleepflow.data.remote.dto.SessionCompleteRequestDto
 import com.sleepflow.data.remote.dto.SessionCreateRequestDto
 import com.sleepflow.data.remote.dto.SessionDetailResponseDto
 import com.sleepflow.data.remote.dto.SessionEventCreateRequestDto
+import com.sleepflow.data.remote.dto.SessionInsightsResponseDto
 import com.sleepflow.data.remote.dto.SessionListResponseDto
 import com.sleepflow.data.remote.dto.SessionUpdateRequestDto
 import com.sleepflow.data.remote.dto.SharedContentCreateRequestDto
+import com.sleepflow.data.remote.dto.SleepArcRequestDto
+import com.sleepflow.data.remote.dto.SleepArcResponseDto
 import com.sleepflow.data.remote.dto.StoryVideoGenerateRequestDto
 import com.sleepflow.data.remote.dto.StoryVideoResponseDto
 import com.sleepflow.data.remote.dto.UserInterestProfileResponseDto
 import com.sleepflow.data.remote.dto.VoiceCommandRequestDto
 import com.sleepflow.data.remote.dto.VoiceCommandResponseDto
+import okhttp3.ResponseBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -94,6 +103,12 @@ interface SleepFlowApi {
     @POST("recommendations")
     suspend fun getRecommendations(@Body request: RecommendationRequestDto): RecommendationQueueResponseDto
 
+    @POST("recommendations/sleep-arc")
+    suspend fun buildSleepArc(@Body request: SleepArcRequestDto): SleepArcResponseDto
+
+    @POST("recommendations/bandit-pick")
+    suspend fun banditPick(@Body request: BanditPickRequestDto): BanditPickResponseDto
+
     @GET("recommendations/next")
     suspend fun getNextRecommendation(
         @Query("session_stage") sessionStage: String = "beginning",
@@ -118,6 +133,9 @@ interface SleepFlowApi {
 
     @GET("sessions")
     suspend fun listSessions(@Query("limit") limit: Int = 20): SessionListResponseDto
+
+    @GET("sessions/insights")
+    suspend fun getSessionInsights(): SessionInsightsResponseDto
 
     @PATCH("sessions/{sessionId}")
     suspend fun updateSession(
@@ -177,6 +195,15 @@ interface SleepFlowApi {
     @DELETE("intelligence/interests")
     suspend fun resetIntelligenceInterests(): InterestProfileResetResponseDto
 
+    @GET("intelligence/constellation")
+    suspend fun getConstellation(
+        @Query("source_topic") sourceTopic: String? = null,
+        @Query("target_topic") targetTopic: String? = null,
+    ): ConstellationResponseDto
+
+    @POST("intelligence/reason-night")
+    suspend fun reasonNight(@Body request: BedtimeReasonRequestDto): BedtimeReasonResponseDto
+
     @GET("integrations")
     suspend fun listIntegrations(): ProviderListResponseDto
 
@@ -223,4 +250,10 @@ interface SleepFlowApi {
     suspend fun getStoryVideo(
         @Path("contentId") contentId: String,
     ): StoryVideoResponseDto
+
+    @GET("content/{contentId}/video/scenes/{chunkIndex}/image")
+    suspend fun getStoryVideoSceneImage(
+        @Path("contentId") contentId: String,
+        @Path("chunkIndex") chunkIndex: Int,
+    ): ResponseBody
 }

@@ -27,4 +27,9 @@ interface ContentRepository {
     ): AppResult<StoryVideo>
 
     suspend fun getStoryVideo(contentId: String): AppResult<StoryVideo>
+
+    suspend fun fetchStoryVideoSceneImage(
+        contentId: String,
+        chunkIndex: Int,
+    ): AppResult<ByteArray>
 }

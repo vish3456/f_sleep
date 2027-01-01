@@ -9,12 +9,14 @@ from app.repositories.session_repository import SessionRepository, get_session_r
 from app.repositories.user_repository import UserRepository, get_user_repository
 from app.schemas.common import ContentMode, SessionStage
 from app.schemas.session import (
+    CategoryAffinityItem,
     QueueItemStatus,
     SessionCompleteRequest,
     SessionCreateRequest,
     SessionDetailResponse,
     SessionEventCreateRequest,
     SessionEventResponse,
+    SessionInsightsResponse,
     SessionListResponse,
     SessionQueueItemResponse,
     SessionStatus,
@@ -62,7 +64,7 @@ class SessionService:
         self,
         *,
         session_repo: SessionRepository,
-        user_repo: UserRepository,
+        user_repo: UserRepository | None = None,
         content_repo: ContentRepository,
     ) -> None:
         self._session_repo = session_repo
@@ -157,6 +159,93 @@ class SessionService:
             played_count = await self._session_repo.count_played_items(user_id, UUID(doc["_id"]))
             items.append(_to_summary(doc, items_played_count=played_count))
         return SessionListResponse(items=items, total=len(items))
+
+    async def get_insights(self, user_id: UUID) -> SessionInsightsResponse:
+        docs = await self._session_repo.list_sessions(user_id, limit=50)
+        total_sessions = len(docs)
+        completed_sessions = sum(1 for d in docs if d.get("status") == "completed")
+        total_calm_minutes = sum(int(d.get("configured_duration_minutes", 0)) for d in docs)
+        average_duration_minutes = (
+            round(total_calm_minutes / total_sessions) if total_sessions > 0 else 0
+        )
+
+        mode_counts: dict[str, int] = {}
+        category_counts: dict[str, int] = {}
+        for doc in docs:
+            mode = str(doc.get("content_mode") or "hybrid")
+            mode_counts[mode] = mode_counts.get(mode, 0) + 1
+            queue_docs = await self._session_repo.list_queue(user_id, UUID(doc["_id"]))
+            for qd in queue_docs:
+                item_doc = await self._content_repo.get_published_content_by_id(
+                    UUID(qd["content_id"])
+                )
+                if item_doc and item_doc.get("category"):
+                    cat = str(item_doc["category"]).strip().lower()
+                    if cat:
+                        category_counts[cat] = category_counts.get(cat, 0) + 1
+
+        if mode_counts:
+            preferred_mode = max(mode_counts.items(), key=lambda pair: pair[1])[0]
+        else:
+            prefs_doc = (
+                await self._user_repo.get_preferences(user_id)
+                if self._user_repo is not None
+                else None
+            ) or {}
+            preferred_mode = str(prefs_doc.get("preferred_content_mode") or "hybrid")
+
+        if not category_counts and self._user_repo is not None:
+            interest_docs = await self._user_repo.get_interests(user_id)
+            for idx_doc in interest_docs[:4]:
+                key = str(idx_doc.get("interest_key") or "").strip().lower()
+                if key:
+                    category_counts[key] = 1
+
+        total_cat = sum(category_counts.values())
+        favorite_categories: list[CategoryAffinityItem] = []
+        if total_cat > 0:
+            for cat, count in sorted(
+                category_counts.items(), key=lambda pair: (-pair[1], pair[0])
+            )[:5]:
+                favorite_categories.append(
+                    CategoryAffinityItem(
+                        category=cat,
+                        count=count,
+                        share=round(count / total_cat, 3),
+                    )
+                )
+
+        if total_sessions == 0:
+            calm_tip = (
+                "Start with a 30-minute wind-down tonight and blend a gentle rain soundscape "
+                "behind your first story."
+            )
+        elif average_duration_minutes >= 60:
+            calm_tip = (
+                "You gravitate toward longer evenings. Try pairing your story with a soft "
+                "brown noise bed and Night Dim mode."
+            )
+        elif favorite_categories:
+            top_cat = favorite_categories[0].category.replace("_", " ").title()
+            calm_tip = (
+                f"{top_cat} appears most often in your evenings. Try opening with a 2-minute "
+                "4-7-8 breath before pressing play."
+            )
+        else:
+            calm_tip = (
+                "Keeping a steady 30–45 minute fade timer lets your mind unwind without "
+                "reaching for your phone."
+            )
+
+        return SessionInsightsResponse(
+            total_sessions=total_sessions,
+            completed_sessions=completed_sessions,
+            total_calm_minutes=total_calm_minutes,
+            average_duration_minutes=average_duration_minutes,
+            preferred_content_mode=preferred_mode,
+            favorite_categories=favorite_categories,
+            calm_tip=calm_tip,
+        )
 
     async def get_session_detail(self, user_id: UUID, session_id: UUID) -> SessionDetailResponse:
         doc = await self._session_repo.get_session(user_id, session_id)

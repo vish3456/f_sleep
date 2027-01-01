@@ -169,6 +169,24 @@ data class SleepSessionSummary(
     val itemsPlayedCount: Int = 0,
 )
 
+data class CategoryAffinity(
+    val category: String,
+    val count: Int,
+    val share: Float,
+)
+
+data class EveningRhythmInsights(
+    val totalSessions: Int = 0,
+    val completedSessions: Int = 0,
+    val totalCalmMinutes: Int = 0,
+    val averageDurationMinutes: Int = 0,
+    val preferredContentMode: String = "hybrid",
+    val favoriteCategories: List<CategoryAffinity> = emptyList(),
+    val calmTip: String = "",
+    val disclaimer: String =
+        "Evening rhythm summaries reflect your SleepFlow listening habits only and are not medical or sleep-quality measurements.",
+)
+
 data class IncomingSharePayload(
     val sharedText: String,
     val subject: String? = null,
@@ -428,6 +446,7 @@ data class StoryVideoScene(
     val palette: List<String> = emptyList(),
     val motionStyle: String = "slow_drift",
     val durationSeconds: Int = 60,
+    val imageUrl: String? = null,
 )
 
 data class StoryVideo(
@@ -442,6 +461,46 @@ data class StoryVideo(
     val aspectRatio: String = "16:9",
     val totalDurationSeconds: Int = 60,
     val videoUrl: String? = null,
+    val streamUrl: String? = null,
     val scenes: List<StoryVideoScene> = emptyList(),
     val disclosure: String? = null,
+)
+
+enum class CalmSlopeOption(val wireValue: String, val label: String, val decayK: Float) {
+    GENTLE("gentle", "Gentle", 0.8f),
+    BALANCED("balanced", "Balanced", 1.4f),
+    DEEP_DROP("deep_drop", "Deep Drop", 2.2f);
+
+    companion object {
+        fun fromWire(raw: String?): CalmSlopeOption =
+            entries.firstOrNull { it.wireValue.equals(raw, ignoreCase = true) } ?: BALANCED
+    }
+}
+
+data class SleepArcSlot(
+    val position: Int,
+    val startMinute: Int,
+    val endMinute: Int,
+    val stage: SessionStage,
+    val targetEnergy: Float,
+    val itemEnergy: Float,
+    val item: RecommendedStory,
+)
+
+data class SleepArcTelemetry(
+    val algorithm: String,
+    val complexity: String,
+    val candidatesConsidered: Int,
+    val dpStatesEvaluated: Int,
+    val targetDurationMinutes: Int,
+    val plannedDurationMinutes: Int,
+    val utilizationRatio: Float,
+    val arcSmoothnessScore: Float,
+    val calmnessSlope: CalmSlopeOption = CalmSlopeOption.BALANCED,
+)
+
+data class SleepArcPlan(
+    val slots: List<SleepArcSlot>,
+    val telemetry: SleepArcTelemetry,
+    val summary: String,
 )

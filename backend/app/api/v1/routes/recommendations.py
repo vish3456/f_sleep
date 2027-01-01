@@ -5,9 +5,14 @@ from fastapi import APIRouter, Depends, Query
 from app.core.security import AuthenticatedUser, get_current_user
 from app.schemas.common import ContentMode, SessionStage
 from app.schemas.recommendation import (
+    BanditContext,
+    BanditPickRequest,
+    BanditPickResponse,
     RecommendationQueueResponse,
     RecommendationRequest,
     RecommendedItemResponse,
+    SleepArcRequest,
+    SleepArcResponse,
 )
 from app.services.recommendation.recommendation_service import (
     RecommendationService,
@@ -58,4 +63,39 @@ async def get_next_recommendation(
         session_stage=session_stage,
         content_mode=content_mode,
         exclude_content_ids=exclude_content_ids,
+    )
+
+
+@router.post("/sleep-arc", response_model=SleepArcResponse)
+async def build_sleep_arc(
+    payload: SleepArcRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: RecommendationService = Depends(get_recommendation_service),
+) -> SleepArcResponse:
+    return await service.build_sleep_arc(current_user.user_id, payload)
+
+
+@router.post("/bandit-pick", response_model=BanditPickResponse)
+async def bandit_pick_recommendation(
+    payload: BanditPickRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: RecommendationService = Depends(get_recommendation_service),
+) -> BanditPickResponse:
+    return await service.bandit_pick(current_user.user_id, payload)
+
+
+@router.get("/bandit-state", response_model=BanditPickResponse)
+async def get_bandit_state(
+    context: BanditContext = Query(default=BanditContext.LATE_NIGHT),
+    exploration_temperature: float = Query(default=0.35, ge=0.0, le=1.0),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: RecommendationService = Depends(get_recommendation_service),
+) -> BanditPickResponse:
+    return await service.bandit_pick(
+        current_user.user_id,
+        BanditPickRequest(
+            context=context,
+            exploration_temperature=exploration_temperature,
+            include_chunks=False,
+        ),
     )

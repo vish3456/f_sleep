@@ -27,6 +27,7 @@ class StoryVideoSceneResponse(BaseModel):
     palette: list[str]
     motion_style: str
     duration_seconds: int = Field(ge=1)
+    image_url: str | None = None
 
 
 class StoryVideoGenerateRequest(BaseModel):
@@ -47,6 +48,7 @@ class StoryVideoResponse(BaseModel):
     aspect_ratio: str
     total_duration_seconds: int = Field(ge=1)
     video_url: str | None = None
+    stream_url: str | None = None
     scenes: list[StoryVideoSceneResponse]
     disclosure: str | None = None
     created_at: datetime

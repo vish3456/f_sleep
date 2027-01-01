@@ -1,10 +1,12 @@
-"""Orchestrates story-based video generation with caching, Veo polling & ambient fallback."""
+"""Orchestrates story-based video generation: AI illustrations, Veo proxy & ambient fallback."""
 
 import logging
 import re
 from typing import Any
+from urllib.parse import urlparse
 from uuid import UUID
 
+import httpx
 from fastapi import Depends
 
 from app.core.config import settings
@@ -18,8 +20,10 @@ from app.schemas.video import (
     StoryVideoSceneResponse,
     VideoRenderMode,
 )
+from app.services.storage.provider import LocalDiskStorageProvider, StorageProvider
 from app.services.video.ambient_provider import AmbientCinemaVideoProvider
 from app.services.video.provider import StoryVideoProvider, StoryVideoSceneDraft
+from app.services.video.scene_image_generator import GeminiSceneImageGenerator
 from app.services.video.storyboard import build_story_scenes
 from app.services.video.veo_provider import VeoVideoProvider
 
@@ -41,27 +45,6 @@ def _scene_draft_to_dict(scene: StoryVideoSceneDraft) -> dict[str, Any]:
     }
 
 
-def _doc_to_response(doc: dict[str, Any]) -> StoryVideoResponse:
-    scenes = [StoryVideoSceneResponse(**s) for s in (doc.get("scenes") or [])]
-    return StoryVideoResponse(
-        video_id=UUID(str(doc["_id"])),
-        content_id=UUID(str(doc["content_id"])),
-        title=str(doc["title"]),
-        language_code=str(doc.get("language_code") or "en"),
-        provider=str(doc["provider"]),
-        model_name=str(doc["model_name"]),
-        render_mode=str(doc["render_mode"]),
-        status=str(doc["status"]),
-        aspect_ratio=str(doc["aspect_ratio"]),
-        total_duration_seconds=int(doc.get("total_duration_seconds") or 60),
-        video_url=doc.get("video_url"),
-        scenes=scenes,
-        disclosure=doc.get("disclosure"),
-        created_at=doc["created_at"],
-        updated_at=doc["updated_at"],
-    )
-
-
 def _split_curated_text(content_text: str | None) -> list[str]:
     if not content_text or not content_text.strip():
         return []
@@ -70,7 +53,7 @@ def _split_curated_text(content_text: str | None) -> list[str]:
 
 
 class StoryVideoService:
-    """Builds story-synced bedtime videos using Ambient Cinema or Google Veo."""
+    """Builds story-synced bedtime videos with AI artwork, Veo stream proxy & ambient cinema."""
 
     def __init__(
         self,
@@ -79,6 +62,9 @@ class StoryVideoService:
         video_repo: VideoRepository,
         ambient_provider: StoryVideoProvider | None = None,
         veo_provider: StoryVideoProvider | None = None,
+        storage_provider: StorageProvider | None = None,
+        scene_image_generator: GeminiSceneImageGenerator | None = None,
+        stream_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._content_repo = content_repo
         self._video_repo = video_repo
@@ -86,6 +72,53 @@ class StoryVideoService:
         self._veo = veo_provider or VeoVideoProvider(
             api_key=settings.gemini_api_key,
             model_name=settings.video_model_name,
+        )
+        self._storage = storage_provider or LocalDiskStorageProvider(settings.storage_local_dir)
+        self._image_gen = scene_image_generator or GeminiSceneImageGenerator(
+            api_key=settings.gemini_api_key,
+            model_name=settings.video_image_model_name,
+        )
+        self._stream_transport = stream_transport
+
+    def _scene_images_enabled(self) -> bool:
+        return bool(settings.video_generate_scene_images and self._image_gen.is_configured)
+
+    def _to_response(self, doc: dict[str, Any]) -> StoryVideoResponse:
+        content_id = str(doc["content_id"])
+        include_images = self._scene_images_enabled()
+        scenes: list[StoryVideoSceneResponse] = []
+        for s in doc.get("scenes") or []:
+            idx = int(s.get("chunk_index", 0))
+            image_url = (
+                f"/api/v1/content/{content_id}/video/scenes/{idx}/image"
+                if include_images
+                else None
+            )
+            scenes.append(StoryVideoSceneResponse(**s, image_url=image_url))
+
+        raw_video_url = doc.get("video_url")
+        stream_url = (
+            f"/api/v1/content/{content_id}/video/stream"
+            if isinstance(raw_video_url, str) and raw_video_url.strip()
+            else None
+        )
+        return StoryVideoResponse(
+            video_id=UUID(str(doc["_id"])),
+            content_id=UUID(content_id),
+            title=str(doc["title"]),
+            language_code=str(doc.get("language_code") or "en"),
+            provider=str(doc["provider"]),
+            model_name=str(doc["model_name"]),
+            render_mode=str(doc["render_mode"]),
+            status=str(doc["status"]),
+            aspect_ratio=str(doc["aspect_ratio"]),
+            total_duration_seconds=int(doc.get("total_duration_seconds") or 60),
+            video_url=raw_video_url,
+            stream_url=stream_url,
+            scenes=scenes,
+            disclosure=doc.get("disclosure"),
+            created_at=doc["created_at"],
+            updated_at=doc["updated_at"],
         )
 
     async def _load_story_chunks(self, content_id: UUID) -> tuple[dict[str, Any], list[str]]:
@@ -120,7 +153,7 @@ class StoryVideoService:
                 if payload.render_mode == VideoRenderMode.AUTO or (
                     cached.get("render_mode") == payload.render_mode.value
                 ):
-                    return _doc_to_response(cached)
+                    return self._to_response(cached)
 
         item, chunk_texts = await self._load_story_chunks(content_id)
         title = str(item.get("title") or "Bedtime Story")
@@ -193,7 +226,7 @@ class StoryVideoService:
                 "error_message": render_result.error_message,
             },
         )
-        return _doc_to_response(saved)
+        return self._to_response(saved)
 
     async def get_video(self, user_id: UUID, content_id: UUID) -> StoryVideoResponse:
         doc = await self._video_repo.get_by_content(user_id, content_id)
@@ -226,11 +259,87 @@ class StoryVideoService:
             except ServiceUnavailableError as exc:
                 logger.warning("Veo poll skipped: %s", exc.message)
 
-        return _doc_to_response(doc)
+        return self._to_response(doc)
+
+    async def get_scene_image(
+        self,
+        user_id: UUID,
+        content_id: UUID,
+        chunk_index: int,
+    ) -> tuple[bytes, str]:
+        """Return cached or freshly generated AI illustration bytes for a story scene."""
+        doc = await self._video_repo.get_by_content(user_id, content_id)
+        if doc is None:
+            raise NotFoundError("No generated video found for this story yet.")
+
+        scenes = doc.get("scenes") or []
+        target = next(
+            (s for s in scenes if int(s.get("chunk_index", -1)) == chunk_index),
+            None,
+        )
+        if target is None:
+            raise NotFoundError("Scene not found for this story video.")
+
+        img_key = f"story-videos/{content_id}/scene-{chunk_index}.img"
+        mime_key = f"story-videos/{content_id}/scene-{chunk_index}.mime"
+        try:
+            cached_bytes = await self._storage.read_bytes(img_key)
+            try:
+                mime = (await self._storage.read_bytes(mime_key)).decode("utf-8").strip() or "image/jpeg"
+            except NotFoundError:
+                mime = "image/jpeg"
+            return cached_bytes, mime
+        except NotFoundError:
+            pass
+
+        if not self._scene_images_enabled():
+            raise NotFoundError("AI scene illustrations are not configured on this server.")
+
+        generated = await self._image_gen.generate_scene_image(str(target.get("visual_prompt") or ""))
+        if generated is None:
+            raise NotFoundError("Scene illustration is not available for this API key.")
+
+        img_bytes, mime_type = generated
+        await self._storage.save_bytes(img_key, img_bytes, content_type=mime_type)
+        await self._storage.save_bytes(mime_key, mime_type.encode("utf-8"), content_type="text/plain")
+        return img_bytes, mime_type
+
+    async def stream_cloud_video(
+        self,
+        user_id: UUID,
+        content_id: UUID,
+    ) -> tuple[bytes, str]:
+        """Proxy cloud Veo MP4 bytes so GEMINI_API_KEY stays strictly server-side."""
+        doc = await self._video_repo.get_by_content(user_id, content_id)
+        if doc is None or not doc.get("video_url"):
+            raise NotFoundError("No cloud MP4 video is ready for this story.")
+
+        video_url = str(doc["video_url"]).strip()
+        host = (urlparse(video_url).hostname or "").lower()
+        headers: dict[str, str] = {}
+        if host.endswith("googleapis.com") and settings.gemini_api_key.strip():
+            headers["x-goog-api-key"] = settings.gemini_api_key.strip()
+
+        try:
+            async with httpx.AsyncClient(
+                timeout=30.0,
+                follow_redirects=True,
+                transport=self._stream_transport,
+            ) as client:
+                response = await client.get(video_url, headers=headers)
+        except httpx.HTTPError as exc:
+            raise ServiceUnavailableError(f"Could not stream cloud video: {exc}") from exc
+
+        if response.status_code >= 400:
+            raise ServiceUnavailableError(
+                f"Cloud video stream unavailable (HTTP {response.status_code})."
+            )
+        media_type = response.headers.get("content-type", "video/mp4").split(";")[0].strip() or "video/mp4"
+        return response.content, media_type
 
     async def list_videos(self, user_id: UUID, limit: int = 20) -> StoryVideoListResponse:
         docs = await self._video_repo.list_videos(user_id, limit=limit)
-        items = [_doc_to_response(d) for d in docs]
+        items = [self._to_response(d) for d in docs]
         return StoryVideoListResponse(items=items, total=len(items))
 
 

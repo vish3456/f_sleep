@@ -88,3 +88,23 @@ class SessionDetailResponse(BaseModel):
 class SessionListResponse(BaseModel):
     items: list[SessionSummaryResponse]
     total: int
+
+
+class CategoryAffinityItem(BaseModel):
+    category: str
+    count: int
+    share: float = Field(ge=0.0, le=1.0)
+
+
+class SessionInsightsResponse(BaseModel):
+    total_sessions: int = 0
+    completed_sessions: int = 0
+    total_calm_minutes: int = 0
+    average_duration_minutes: int = 0
+    preferred_content_mode: str = "hybrid"
+    favorite_categories: list[CategoryAffinityItem] = Field(default_factory=list)
+    calm_tip: str
+    disclaimer: str = (
+        "Evening rhythm summaries reflect your SleepFlow listening habits only "
+        "and are not medical or sleep-quality measurements."
+    )

@@ -28,6 +28,8 @@ import com.sleepflow.domain.repository.SessionRepository
 import com.sleepflow.domain.repository.VoiceRepository
 import com.sleepflow.features.playback.AndroidTtsNarrationEngine
 import com.sleepflow.features.playback.NarrationEngine
+import com.sleepflow.features.soundscape.AndroidProceduralSoundscapeEngine
+import com.sleepflow.features.soundscape.SoundscapeEngine
 import com.sleepflow.features.voice.AndroidSpeechRecognizerEngine
 import com.sleepflow.features.voice.VoiceInputEngine
 
@@ -83,6 +85,8 @@ class AppContainer(context: Context) {
         api = api,
         authRepository = authRepository,
     )
+
+    val soundscapeEngine: SoundscapeEngine by lazy { AndroidProceduralSoundscapeEngine() }
 
     fun createNarrationEngine(): NarrationEngine = AndroidTtsNarrationEngine(appContext)
 

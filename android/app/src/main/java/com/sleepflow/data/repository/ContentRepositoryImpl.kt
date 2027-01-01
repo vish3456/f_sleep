@@ -65,6 +65,13 @@ class ContentRepositoryImpl(
             api.getStoryVideo(contentId = contentId).toDomain()
         }
 
+    override suspend fun fetchStoryVideoSceneImage(
+        contentId: String,
+        chunkIndex: Int,
+    ): AppResult<ByteArray> = withSingleRefresh {
+        api.getStoryVideoSceneImage(contentId = contentId, chunkIndex = chunkIndex).bytes()
+    }
+
     private suspend fun <T> withSingleRefresh(block: suspend () -> T): AppResult<T> {
         return try {
             AppResult.Success(block())

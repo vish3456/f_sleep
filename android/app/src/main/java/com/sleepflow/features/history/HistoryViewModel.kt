@@ -25,13 +25,25 @@ class HistoryViewModel(
     fun loadHistory() {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         viewModelScope.launch {
-            when (val result = sessionRepository.listSessions(limit = 25)) {
+            val sessionsResult = sessionRepository.listSessions(limit = 25)
+            val insightsResult = sessionRepository.getInsights()
+            val insights = (insightsResult as? AppResult.Success)?.data
+            when (sessionsResult) {
                 is AppResult.Success -> _uiState.update {
-                    it.copy(sessions = result.data, isLoading = false, errorMessage = null)
+                    it.copy(
+                        sessions = sessionsResult.data,
+                        insights = insights,
+                        isLoading = false,
+                        errorMessage = null,
+                    )
                 }
 
                 is AppResult.Error -> _uiState.update {
-                    it.copy(isLoading = false, errorMessage = result.message)
+                    it.copy(
+                        insights = insights,
+                        isLoading = false,
+                        errorMessage = sessionsResult.message,
+                    )
                 }
             }
         }

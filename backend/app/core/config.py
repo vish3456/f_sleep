@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     # Story-based video generation (ambient_cinema | veo | hybrid).
     video_provider: str = "ambient_cinema"
     video_model_name: str = "veo-2.0-generate-001"
+    video_image_model_name: str = "gemini-2.5-flash-image"
+    video_generate_scene_images: bool = True
     video_allow_storyboard_fallback: bool = True
 
     # Universal provider integrations (backend-only secrets; never expose to Android).

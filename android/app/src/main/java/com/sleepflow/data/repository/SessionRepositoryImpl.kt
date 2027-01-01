@@ -8,6 +8,7 @@ import com.sleepflow.data.remote.dto.SessionCreateRequestDto
 import com.sleepflow.data.remote.dto.SessionEventCreateRequestDto
 import com.sleepflow.data.remote.dto.SessionUpdateRequestDto
 import com.sleepflow.domain.model.ContentMode
+import com.sleepflow.domain.model.EveningRhythmInsights
 import com.sleepflow.domain.model.SessionStage
 import com.sleepflow.domain.model.SleepSessionSummary
 import com.sleepflow.domain.repository.AuthRepository
@@ -36,6 +37,11 @@ class SessionRepositoryImpl(
     override suspend fun listSessions(limit: Int): AppResult<List<SleepSessionSummary>> =
         withSingleRefresh {
             api.listSessions(limit = limit).items.map { it.toDomain() }
+        }
+
+    override suspend fun getInsights(): AppResult<EveningRhythmInsights> =
+        withSingleRefresh {
+            api.getSessionInsights().toDomain()
         }
 
     override suspend fun updateSession(

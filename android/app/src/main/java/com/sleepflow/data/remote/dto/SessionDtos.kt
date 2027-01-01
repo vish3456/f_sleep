@@ -1,5 +1,7 @@
 package com.sleepflow.data.remote.dto
 
+import com.sleepflow.domain.model.CategoryAffinity
+import com.sleepflow.domain.model.EveningRhythmInsights
 import com.sleepflow.domain.model.SessionStage
 import com.sleepflow.domain.model.SleepSessionSummary
 import kotlinx.serialization.SerialName
@@ -68,3 +70,37 @@ data class SessionListResponseDto(
     val items: List<SessionSummaryDto> = emptyList(),
     val total: Int = 0,
 )
+
+@Serializable
+data class CategoryAffinityItemDto(
+    val category: String,
+    val count: Int = 0,
+    val share: Float = 0f,
+)
+
+@Serializable
+data class SessionInsightsResponseDto(
+    @SerialName("total_sessions") val totalSessions: Int = 0,
+    @SerialName("completed_sessions") val completedSessions: Int = 0,
+    @SerialName("total_calm_minutes") val totalCalmMinutes: Int = 0,
+    @SerialName("average_duration_minutes") val averageDurationMinutes: Int = 0,
+    @SerialName("preferred_content_mode") val preferredContentMode: String = "hybrid",
+    @SerialName("favorite_categories") val favoriteCategories: List<CategoryAffinityItemDto> = emptyList(),
+    @SerialName("calm_tip") val calmTip: String = "",
+    val disclaimer: String = "",
+) {
+    fun toDomain(): EveningRhythmInsights = EveningRhythmInsights(
+        totalSessions = totalSessions,
+        completedSessions = completedSessions,
+        totalCalmMinutes = totalCalmMinutes,
+        averageDurationMinutes = averageDurationMinutes,
+        preferredContentMode = preferredContentMode,
+        favoriteCategories = favoriteCategories.map {
+            CategoryAffinity(category = it.category, count = it.count, share = it.share)
+        },
+        calmTip = calmTip,
+        disclaimer = disclaimer.ifBlank {
+            "Evening rhythm summaries reflect your SleepFlow listening habits only and are not medical or sleep-quality measurements."
+        },
+    )
+}

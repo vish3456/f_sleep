@@ -14,10 +14,14 @@ from app.repositories.user_repository import UserRepository, get_user_repository
 from app.schemas.common import ContentMode, SessionStage
 from app.schemas.content import ContentChunkResponse, ContentGenerateRequest
 from app.schemas.recommendation import (
+    BanditPickRequest,
+    BanditPickResponse,
     RecommendationQueueResponse,
     RecommendationRequest,
     RecommendedItemResponse,
     ScoreBreakdown,
+    SleepArcRequest,
+    SleepArcResponse,
 )
 from app.services.generation.generation_service import (
     GenerationService,
@@ -30,6 +34,8 @@ from app.services.intelligence.embeddings import (
     cosine_similarity,
     get_embedding_provider,
 )
+from app.services.recommendation.contextual_bandit import run_contextual_bandit
+from app.services.recommendation.sleep_arc_optimizer import optimize_sleep_arc
 
 # Normalized weighted scoring constants combining metadata + semantic retrieval.
 _W_INTEREST = 0.28
@@ -241,7 +247,7 @@ class RecommendationService:
         )
 
         # Ensure AI-only or empty queues always deliver a fresh generated story.
-        if (not candidates or len(candidates) < payload.limit) and content_mode != ContentMode.CURATED:
+        if (not candidates or (content_mode == ContentMode.AI_GENERATED and len(candidates) < payload.limit)) and content_mode != ContentMode.CURATED:
             generated = await self._generation_service.generate_content(
                 user_id,
                 ContentGenerateRequest(
@@ -398,6 +404,132 @@ class RecommendationService:
         if not queue.items:
             raise NotFoundError("No matching content items available for recommendation.")
         return queue.items[0]
+
+    async def build_sleep_arc(
+        self,
+        user_id: UUID,
+        payload: SleepArcRequest,
+    ) -> SleepArcResponse:
+        queue = await self.build_queue(
+            user_id,
+            RecommendationRequest(
+                session_stage=SessionStage.BEGINNING,
+                content_mode=payload.content_mode,
+                target_duration_minutes=payload.target_duration_minutes,
+                limit=20,
+                exclude_content_ids=payload.exclude_content_ids,
+                include_chunks=False,
+            ),
+        )
+        candidates = list(queue.items)
+        if payload.seed_topic and payload.seed_topic.strip():
+            needle = payload.seed_topic.strip().lower().replace("_", " ")
+            boosted: list[RecommendedItemResponse] = []
+            for item in candidates:
+                hay = f"{item.content.title} {item.content.category.replace('_', ' ')} {item.content.description or ''}".lower()
+                if needle in hay:
+                    boosted_score = round(min(1.0, item.score + 0.18), 4)
+                    boosted.append(
+                        item.model_copy(
+                            update={
+                                "score": boosted_score,
+                                "reason": f"Matches '{payload.seed_topic.strip()}' · {item.reason}",
+                            }
+                        )
+                    )
+                else:
+                    boosted.append(item)
+            candidates = boosted
+
+        arc = optimize_sleep_arc(
+            candidates,
+            target_duration_minutes=payload.target_duration_minutes,
+            calmness_slope=payload.calmness_slope,
+        )
+
+        if payload.include_chunks and arc.slots:
+            hydrated_slots = []
+            for slot in arc.slots:
+                stored_chunks = await self._content_repo.get_chunks_for_content(
+                    slot.item.content.content_id
+                )
+                chunks = [_to_chunk_response(c) for c in stored_chunks] if stored_chunks else []
+                if not chunks:
+                    doc = await self._content_repo.get_published_content_by_id(
+                        slot.item.content.content_id
+                    )
+                    if doc is not None:
+                        chunks = _chunks_from_item_doc(doc)
+                hydrated_item = slot.item.model_copy(update={"chunks": chunks})
+                hydrated_slots.append(slot.model_copy(update={"item": hydrated_item}))
+            arc = arc.model_copy(update={"slots": hydrated_slots})
+
+        return arc
+
+    async def bandit_pick(
+        self,
+        user_id: UUID,
+        payload: BanditPickRequest,
+    ) -> BanditPickResponse:
+        interest_docs = await self._user_repo.get_interests(user_id)
+        feedback_docs = await self._feedback_repo.list_user_feedback(user_id, limit=120)
+        interest_scores = {
+            doc["interest_key"]: float(doc.get("preference_score", 0.7))
+            for doc in interest_docs
+        }
+        avoided_topics: set[str] = set()
+        if self._intel_repo is not None:
+            for pdoc in await self._intel_repo.list_profiles(user_id):
+                if pdoc.get("is_avoided"):
+                    avoided_topics.add(str(pdoc["topic"]).strip().lower())
+                    if pdoc.get("category"):
+                        avoided_topics.add(str(pdoc["category"]).strip().lower())
+
+        queue = await self.build_queue(
+            user_id,
+            RecommendationRequest(
+                session_stage=SessionStage.BEGINNING,
+                limit=15,
+                include_chunks=False,
+            ),
+        )
+        content_cat_map = {
+            str(item.content.content_id): item.content.category for item in queue.items
+        }
+        selected_cat, decision_mode, arms, explanation = run_contextual_bandit(
+            interest_scores=interest_scores,
+            feedback_docs=feedback_docs,
+            content_category_map=content_cat_map,
+            avoided_topics=avoided_topics,
+            context=payload.context,
+            exploration_temperature=payload.exploration_temperature,
+            seed=payload.seed,
+        )
+
+        chosen = next(
+            (item for item in queue.items if item.content.category == selected_cat),
+            queue.items[0] if queue.items else None,
+        )
+        if chosen is not None and payload.include_chunks:
+            stored_chunks = await self._content_repo.get_chunks_for_content(
+                chosen.content.content_id
+            )
+            chunks = [_to_chunk_response(c) for c in stored_chunks] if stored_chunks else []
+            if not chunks:
+                doc = await self._content_repo.get_published_content_by_id(chosen.content.content_id)
+                if doc is not None:
+                    chunks = _chunks_from_item_doc(doc)
+            chosen = chosen.model_copy(update={"chunks": chunks})
+
+        return BanditPickResponse(
+            context=payload.context,
+            exploration_temperature=payload.exploration_temperature,
+            selected_category=selected_cat,
+            decision_mode=decision_mode,
+            explanation=explanation,
+            arms=arms,
+            recommended_item=chosen,
+        )
 
 
 def get_recommendation_service(

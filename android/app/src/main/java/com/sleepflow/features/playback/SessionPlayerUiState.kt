@@ -1,5 +1,7 @@
 package com.sleepflow.features.playback
 
+import com.sleepflow.core.dsa.DreamForkOption
+import com.sleepflow.core.dsa.TrieSuggestion
 import com.sleepflow.domain.model.FeedbackType
 import com.sleepflow.domain.model.GeneratedStoryResult
 import com.sleepflow.domain.model.NarrationStyle
@@ -20,10 +22,18 @@ data class SessionPlayerUiState(
     val feedbackConfirmation: String? = null,
     val isCurrentStorySaved: Boolean = false,
     val storyVideo: StoryVideo? = null,
+    val sceneImages: Map<Int, ByteArray> = emptyMap(),
     val isGeneratingVideo: Boolean = false,
     val isVideoVisible: Boolean = false,
     val isVideoFullscreen: Boolean = false,
     val videoErrorMessage: String? = null,
+    val isSoundscapeSheetOpen: Boolean = false,
+    val isNightDimEnabled: Boolean = false,
+    val isForkSheetOpen: Boolean = false,
+    val adaptiveSlowdownEnabled: Boolean = true,
+    val dreamTrail: List<String> = emptyList(),
+    val dreamForks: List<DreamForkOption> = emptyList(),
+    val voiceTrieSuggestions: List<TrieSuggestion> = emptyList(),
     val currentChunkIndex: Int = 0,
     val isPlaying: Boolean = false,
     val isFadingOut: Boolean = false,

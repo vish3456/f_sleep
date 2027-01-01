@@ -9,6 +9,7 @@ from app.schemas.session import (
     SessionDetailResponse,
     SessionEventCreateRequest,
     SessionEventResponse,
+    SessionInsightsResponse,
     SessionListResponse,
     SessionUpdateRequest,
 )
@@ -36,6 +37,14 @@ async def list_sessions(
     service: SessionService = Depends(get_session_service),
 ) -> SessionListResponse:
     return await service.list_sessions(current_user.user_id, limit=limit)
+
+
+@router.get("/insights", response_model=SessionInsightsResponse)
+async def get_session_insights(
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: SessionService = Depends(get_session_service),
+) -> SessionInsightsResponse:
+    return await service.get_insights(current_user.user_id)
 
 
 @router.get("/{session_id}", response_model=SessionDetailResponse)

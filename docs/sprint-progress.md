@@ -118,4 +118,29 @@
 - [x] Backend `pytest -v`: **71/71 passed** (20.61s); Android `gradlew.bat testDebugUnitTest assembleDebug`: **42/42 passed** (15 suites, 0 failures) & `BUILD SUCCESSFUL`.
 
 ## Status
-All planned Universal SleepFlow phases (Sprints 1–6, Universal Phases 3–6 & 8, adaptive Midnight Minimal app icon, live Render URL, and Story-Based Video Generation) are complete and verified. Next optional steps: commit/push Story Video Generation, re-run `init_schema.py` for `story_videos`, and optionally enable `VIDEO_PROVIDER=hybrid` when Veo billing is active on your Gemini key.
+All planned Universal SleepFlow phases (Sprints 1–6, Universal Phases 3–6 & 8, adaptive Midnight Minimal app icon, live Render URL, Story-Based Video Generation fixes, and the **SleepFlow Pro Experience Upgrade**) are complete and being verified below.
+
+## Pro Experience Upgrade Checklist
+- [x] Added `GET /api/v1/sessions/insights` (`CategoryAffinityItem`, `SessionInsightsResponse` with non-clinical disclaimer, registered before `/{session_id}`).
+- [x] Upgraded `MidnightComponents.kt` (breathing nebula aura, twinkling stars, gradient glass cards, haptic gradient primary button, `SleepFlowQuickTile`) and added `material-icons-extended`.
+- [x] Built real on-device procedural `AudioTrack` **Ambient Soundscape Mixer** (6 channels, 5 presets, fade sync) as reusable `SoundscapeMixerSheet` + **Soundscape Studio** (**18th screen**).
+- [x] Built interactive **Guided Breathing Studio** (**19th screen**) with glowing multi-petal orb, 4-7-8 / Box Calm / Coherent Slow, gentle haptics, and story handoff.
+- [x] Upgraded `HomeScreen` (time-aware greeting, mood pills, quick-dial timer, custom AI story prompt + spark chips, 2-column studio grid), `SessionPlayerScreen` (circular timer ring, 4-stage dots, 18-bar waveform, quick Pro bar, OLED **Night dim**), and `HistoryScreen` (**Evening Rhythm Insights** card).
+- [x] Added smooth `fadeIn`/`fadeOut` transitions in `SleepFlowNavHost` and custom story launch parameters.
+- [x] Added backend insights isolation/auth tests and Android `BreathingStudioViewModelTest` + `SoundscapeStateTest`.
+
+## DSA Algorithmic Intelligence Upgrade Checklist (21 Screens)
+- [x] Built backend **Knowledge Graph** (`interest_graph.py`): **Personalized PageRank** (`α=0.85`), **Disjoint Set Union**, and **Dijkstra** bridges + `GET /api/v1/intelligence/constellation`.
+- [x] Built backend **0/1 Knapsack DP Sleep-Arc Optimizer** (`sleep_arc_optimizer.py`): bounded `O(N * W)` DP + monotonic calm-descent ordering + `POST /api/v1/recommendations/sleep-arc`.
+- [x] Built pure-Kotlin **Weighted Prefix Trie + Wagner-Fischer Levenshtein + O(1) LRU Cache** (`CommandTrieEngine.kt`), **Dream Journey DAG** (`DreamJourneyDag.kt`), and **Fruchterman-Reingold + Dijkstra** engine (`ConstellationGraphEngine.kt`).
+- [x] Built **Mind Constellation** (**20th screen**, draggable starfield + glowing golden Dijkstra bridges + telemetry) and **Sleep-Arc DP Studio** (**21st screen**, exponential curve Canvas + duration/slope optimizer + DP trace + 1-tap play handoff).
+- [x] Upgraded `HomeScreen` (Trie/Levenshtein instant matches, LRU recent prompts, Constellation & Sleep-Arc tiles), `SessionPlayerScreen` (**Branch** DAG modal + dream trail breadcrumb + Trie voice suggestions + Sleep-Arc queue handoff), and `SleepFlowNavHost`.
+- [x] Added `test_dsa_algorithms.py` + `CommandTrieEngineTest`, `DreamJourneyDagTest`, `ConstellationGraphEngineTest`.
+
+## Cognitive Logic Core Checklist (22 Screens)
+- [x] Built backend **Contextual Beta-Bernoulli Bandit** (`contextual_bandit.py`, Thompson Sampling + Bayesian UCB) at `POST /api/v1/recommendations/bandit-pick` & `GET /bandit-state`.
+- [x] Built backend **Forward-Chaining Logic Constraint Solver (`R1`–`R8`)** (`bedtime_reasoner.py`) with Dijkstra avoided-topic pivot & arousal-mismatch conflict resolution at `POST /api/v1/intelligence/reason-night`.
+- [x] Built pure-Kotlin **`BinaryPriorityHeap<T>`**, **`computeAdaptiveSpeechRate`**, and offline mirrors in `BedtimeLogicEngine.kt`; wired progressive speech deceleration into `SessionPlayerViewModel`.
+- [x] Built **Cognitive Sleep Architect** (**22nd screen**, `CognitiveArchitectScreen.kt`) with live Beta posterior uncertainty `Canvas`, conflict alerts, proof trace, and 1-tap full-night launch (soundscape + story + voice + speed + timer + Night Dim).
+- [x] Fixed deprecated `Icons.AutoMirrored.Rounded.VolumeOff/VolumeUp` warnings in `SoundscapeMixerSheet.kt`.
+- [x] Added `test_cognitive_logic.py` and `BedtimeLogicEngineTest.kt`.

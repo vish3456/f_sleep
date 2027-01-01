@@ -207,6 +207,7 @@ class FakeContentRepository(
                         visualPrompt = "Calm night sky",
                         atmosphere = "starfield",
                         palette = listOf("#070A16", "#141B38", "#C4BCFF"),
+                        imageUrl = "/api/v1/content/$contentId/video/scenes/0/image",
                     ),
                 ),
                 disclosure = "Rendered as interactive Ambient Story Cinema.",
@@ -216,6 +217,16 @@ class FakeContentRepository(
 
     override suspend fun getStoryVideo(contentId: String): AppResult<StoryVideo> =
         generateStoryVideo(contentId = contentId)
+
+    var fetchImageCalls = 0
+    override suspend fun fetchStoryVideoSceneImage(
+        contentId: String,
+        chunkIndex: Int,
+    ): AppResult<ByteArray> {
+        fetchImageCalls += 1
+        nextError?.let { return AppResult.Error(it) }
+        return AppResult.Success(byteArrayOf(1, 2, 3, 4))
+    }
 }
 
 class FakeNarrationEngine : NarrationEngine {
@@ -451,6 +462,19 @@ class FakeSessionRepository(
 
     override suspend fun listSessions(limit: Int): AppResult<List<SleepSessionSummary>> =
         nextError?.let { AppResult.Error(it) } ?: AppResult.Success(sessions)
+
+    override suspend fun getInsights(): AppResult<com.sleepflow.domain.model.EveningRhythmInsights> =
+        nextError?.let { AppResult.Error(it) } ?: AppResult.Success(
+            com.sleepflow.domain.model.EveningRhythmInsights(
+                totalSessions = sessions.size,
+                completedSessions = sessions.count { it.status == "completed" },
+                totalCalmMinutes = sessions.sumOf { it.configuredDurationMinutes },
+                averageDurationMinutes = if (sessions.isNotEmpty()) {
+                    sessions.sumOf { it.configuredDurationMinutes } / sessions.size
+                } else 0,
+                calmTip = "Keep a gentle fade timer.",
+            ),
+        )
 
     override suspend fun updateSession(
         sessionId: String,

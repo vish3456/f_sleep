@@ -103,3 +103,98 @@ class InterestProfileResetResponse(BaseModel):
     reset: bool = True
     removed_profiles: int = 0
     removed_signals: int = 0
+
+
+class ConstellationNodeResponse(BaseModel):
+    topic: str
+    label: str
+    category: str
+    pagerank_score: float = Field(ge=0.0)
+    user_score: float = Field(ge=0.0, le=1.0)
+    horizon: str = "discovered"
+    is_avoided: bool = False
+    is_seed: bool = False
+    cluster_id: int = 0
+    initial_x: float = Field(default=0.5, ge=0.0, le=1.0)
+    initial_y: float = Field(default=0.5, ge=0.0, le=1.0)
+
+
+class ConstellationEdgeResponse(BaseModel):
+    source: str
+    target: str
+    weight: float = Field(gt=0.0, le=1.0)
+    relation: str = "related"
+
+
+class ConstellationBridgeResponse(BaseModel):
+    source: str
+    target: str
+    path: list[str]
+    total_cost: float
+    coherence_score: float = Field(ge=0.0, le=1.0)
+    suggested_prompt: str
+
+
+class GraphTelemetryResponse(BaseModel):
+    algorithm: str
+    damping_factor: float
+    ppr_iterations: int
+    convergence_delta: float
+    node_count: int
+    edge_count: int
+    cluster_count: int
+
+
+class ConstellationResponse(BaseModel):
+    nodes: list[ConstellationNodeResponse]
+    edges: list[ConstellationEdgeResponse]
+    bridges: list[ConstellationBridgeResponse] = Field(default_factory=list)
+    highlighted_path: list[str] = Field(default_factory=list)
+    telemetry: GraphTelemetryResponse
+
+
+class BedtimeReasonRequest(BaseModel):
+    mood: str = Field(default="overthinking", max_length=32)
+    energy_level: int = Field(default=2, ge=1, le=5)
+    available_minutes: int = Field(default=45, ge=10, le=180)
+    hour_of_day: int = Field(default=23, ge=0, le=23)
+    requested_topic: str | None = Field(default=None, max_length=120)
+    exploration_temperature: float = Field(default=0.35, ge=0.0, le=1.0)
+
+
+class FiredRuleResponse(BaseModel):
+    rule_id: str
+    title: str
+    premise: str
+    conclusion: str
+
+
+class ResolvedConflictResponse(BaseModel):
+    conflict_type: str
+    description: str
+    resolution: str
+
+
+class NightBlueprintResponse(BaseModel):
+    narration_style: str
+    narration_speed: float
+    timer_minutes: int
+    max_intensity: str
+    soundscape_preset: str
+    breathing_pattern: str
+    breathing_minutes: int
+    enable_night_dim: bool
+    exploration_temperature: float
+    story_prompt: str
+    selected_category: str
+
+
+class BedtimeReasonResponse(BaseModel):
+    blueprint: NightBlueprintResponse
+    fired_rules: list[FiredRuleResponse]
+    resolved_conflicts: list[ResolvedConflictResponse]
+    summary: str
+    disclaimer: str = (
+        "Logical bedtime plans reflect user preferences and rule constraints only, "
+        "not medical or clinical sleep advice."
+    )

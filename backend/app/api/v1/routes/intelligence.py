@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from app.core.security import AuthenticatedUser, get_current_user
 from app.schemas.intelligence import (
     AnalyzeContentRequest,
     AnalyzeContentResponse,
+    BedtimeReasonRequest,
+    BedtimeReasonResponse,
+    ConstellationResponse,
     IntelligenceFeedbackRequest,
     InterestProfileItemResponse,
     InterestProfilePatchRequest,
@@ -60,3 +63,26 @@ async def reset_interest_profile(
     service: IntelligenceService = Depends(get_intelligence_service),
 ) -> InterestProfileResetResponse:
     return await service.reset_profile(current_user.user_id)
+
+
+@router.get("/constellation", response_model=ConstellationResponse)
+async def get_interest_constellation(
+    source_topic: str | None = Query(default=None, max_length=64),
+    target_topic: str | None = Query(default=None, max_length=64),
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: IntelligenceService = Depends(get_intelligence_service),
+) -> ConstellationResponse:
+    return await service.get_constellation(
+        current_user.user_id,
+        source_topic=source_topic,
+        target_topic=target_topic,
+    )
+
+
+@router.post("/reason-night", response_model=BedtimeReasonResponse)
+async def reason_bedtime_plan(
+    payload: BedtimeReasonRequest,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: IntelligenceService = Depends(get_intelligence_service),
+) -> BedtimeReasonResponse:
+    return await service.reason_night(current_user.user_id, payload)

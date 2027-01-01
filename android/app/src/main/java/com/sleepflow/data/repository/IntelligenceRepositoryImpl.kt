@@ -1,13 +1,16 @@
 package com.sleepflow.data.repository
 
 import com.sleepflow.core.common.AppResult
+import com.sleepflow.core.dsa.BedtimeReasonResult
 import com.sleepflow.core.network.ApiErrorParser
 import com.sleepflow.data.remote.SleepFlowApi
+import com.sleepflow.data.remote.dto.BedtimeReasonRequestDto
 import com.sleepflow.data.remote.dto.InterestProfilePatchRequestDto
 import com.sleepflow.domain.model.InterestProfileItem
 import com.sleepflow.domain.model.UserInterestIntelligence
 import com.sleepflow.domain.repository.AuthRepository
 import com.sleepflow.domain.repository.IntelligenceRepository
+import com.sleepflow.features.constellation.ConstellationGraph
 import retrofit2.HttpException
 
 class IntelligenceRepositoryImpl(
@@ -36,6 +39,36 @@ class IntelligenceRepositoryImpl(
 
     override suspend fun resetProfile(): AppResult<Unit> = withSingleRefresh {
         api.resetIntelligenceInterests()
+    }
+
+    override suspend fun getConstellation(
+        sourceTopic: String?,
+        targetTopic: String?,
+    ): AppResult<ConstellationGraph> = withSingleRefresh {
+        api.getConstellation(
+            sourceTopic = sourceTopic,
+            targetTopic = targetTopic,
+        ).toDomain()
+    }
+
+    override suspend fun reasonNight(
+        mood: String,
+        energyLevel: Int,
+        availableMinutes: Int,
+        hourOfDay: Int,
+        requestedTopic: String?,
+        explorationTemperature: Float,
+    ): AppResult<BedtimeReasonResult> = withSingleRefresh {
+        api.reasonNight(
+            BedtimeReasonRequestDto(
+                mood = mood,
+                energyLevel = energyLevel,
+                availableMinutes = availableMinutes,
+                hourOfDay = hourOfDay,
+                requestedTopic = requestedTopic,
+                explorationTemperature = explorationTemperature,
+            ),
+        ).toDomain()
     }
 
     private suspend fun <T> withSingleRefresh(block: suspend () -> T): AppResult<T> {

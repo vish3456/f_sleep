@@ -107,6 +107,8 @@ All `/api/v1/content*` routes require `Authorization: Bearer <access-jwt>`.
 | `PATCH` | `/api/v1/intelligence/interests/{topic}` | Lets user manually adjust score, horizon, or mark/unmark a topic as avoided at bedtime (`confidence = 1.0`, `source = "manual_edit"`). |
 | `POST` | `/api/v1/intelligence/feedback` | Records an authorized signal in `user_content_signals` and evolves `user_interest_profiles` (`emerging` → `long_term` after 3 signals). |
 | `DELETE` | `/api/v1/intelligence/interests` | Resets all inferred interest profiles and signals for the authenticated user. |
+| `GET` | `/api/v1/intelligence/constellation` | Builds the user's weighted Knowledge Graph using **Personalized PageRank** (`α=0.85`), **Disjoint Set Union** clustering, and **Dijkstra** semantic bridges (optional `source_topic` / `target_topic` query params highlight a custom bridge). |
+| `POST` | `/api/v1/intelligence/reason-night` | Runs the **Forward-Chaining Logic Constraint Solver (`R1`–`R8`)** resolving avoided-topic collisions (via Dijkstra graph pivot), arousal mismatches, and short-window packing into an executable `NightBlueprint` with proof trace. |
 
 ---
 
@@ -117,6 +119,9 @@ All endpoints require `Authorization: Bearer <access-jwt>`.
 | Method | Path | Summary |
 |---|---|---|
 | `GET` / `POST` | `/api/v1/recommendations` | Returns a normalized weighted-scoring queue (`0.28*interest + 0.15*semantic + 0.17*duration + 0.18*feedback + 0.12*novelty + 0.10*stage_style - avoided_penalty`) with cached 768-dim embeddings, `breakdown`, and `reason`. |
+| `POST` | `/api/v1/recommendations/sleep-arc` | Runs a bounded **0/1 Knapsack DP** (`O(N * W)`) + **Monotonic Calm-Descent** sequencer (`gentle` / `balanced` / `deep_drop`) returning timeline slots, fill utilization, smoothness score, and DP telemetry. |
+| `POST` | `/api/v1/recommendations/bandit-pick` | Runs the **Beta-Bernoulli Contextual Multi-Armed Bandit** with temperature-blended **Thompson Sampling** & **Bayesian UCB** across 11 categories, returning posterior `μ ± σ`, decision mode (`exploit`/`explore`/`avoided`), and winning item. |
+| `GET` | `/api/v1/recommendations/bandit-state` | Returns current Bayesian posterior state across all 11 category arms without fetching story chunks. |
 | `GET` | `/api/v1/recommendations/next` | Returns the top recommended item (respecting `exclude_content_ids`) with ordered chunks ready for narration. |
 | `POST` | `/api/v1/feedback` | Records `like`, `dislike`, `skip`, or `rating` (1–5) (`201 Created`) and evolves `user_interests.preference_score`. |
 | `GET` | `/api/v1/feedback` | Lists authenticated user's feedback history (newest first). |
@@ -131,6 +136,7 @@ All session endpoints require `Authorization: Bearer <access-jwt>` and isolate d
 |---|---|---|
 | `POST` | `/api/v1/sessions` | Creates a sleep session (`201 Created`; supports `Idempotency-Key` header), optional initial queue items, and `"session_started"` event. |
 | `GET` | `/api/v1/sessions` | Lists user's previous sessions (newest first) with `items_played_count`. |
+| `GET` | `/api/v1/sessions/insights` | Returns non-clinical **Evening Rhythm Insights** (total evenings, calm minutes, average timer, category affinity shares, calm tip, and disclaimer). Registered before `/{session_id}`. |
 | `GET` | `/api/v1/sessions/{session_id}` | Returns session summary, enriched queue items, and recent events. |
 | `PATCH` | `/api/v1/sessions/{session_id}` | Updates configured timer, adaptive stage, or active/interrupted state. |
 | `POST` | `/api/v1/sessions/{session_id}/complete` | Idempotently marks session `completed` or `stopped` with UTC `ended_at`. |

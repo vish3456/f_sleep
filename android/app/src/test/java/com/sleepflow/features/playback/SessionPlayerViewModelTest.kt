@@ -350,6 +350,7 @@ class SessionPlayerViewModelTest {
         assertTrue(vm.uiState.value.isVideoVisible)
         assertEquals("rec-1", vm.uiState.value.storyVideo?.contentId)
         assertEquals(1, contentRepo.generateVideoCalls)
+        assertTrue(vm.uiState.value.sceneImages.containsKey(0))
 
         vm.toggleVideoFullscreen()
         assertTrue(vm.uiState.value.isVideoFullscreen)
@@ -362,5 +363,20 @@ class SessionPlayerViewModelTest {
         vm.toggleStoryVideo()
         assertFalse(vm.uiState.value.isVideoVisible)
         assertFalse(vm.uiState.value.isVideoFullscreen)
+    }
+
+    @Test
+    fun toggleStoryVideo_fallsBackToLocalCinemaWhenBackendFails() = runTest {
+        val contentRepo = FakeContentRepository(nextError = "Server sleeping")
+        val vm = createViewModel(contentRepo = contentRepo)
+        advanceUntilIdle()
+
+        vm.toggleStoryVideo()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isVideoVisible)
+        assertNotNull(vm.uiState.value.storyVideo)
+        assertTrue(vm.uiState.value.storyVideo!!.videoId.startsWith("local-"))
+        assertTrue(vm.uiState.value.videoErrorMessage == null)
     }
 }

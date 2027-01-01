@@ -15,6 +15,7 @@ data class StoryVideoSceneDto(
     val palette: List<String> = emptyList(),
     @SerialName("motion_style") val motionStyle: String = "slow_drift",
     @SerialName("duration_seconds") val durationSeconds: Int = 60,
+    @SerialName("image_url") val imageUrl: String? = null,
 ) {
     fun toDomain(): StoryVideoScene = StoryVideoScene(
         chunkIndex = chunkIndex,
@@ -25,6 +26,7 @@ data class StoryVideoSceneDto(
         palette = palette,
         motionStyle = motionStyle,
         durationSeconds = durationSeconds,
+        imageUrl = imageUrl,
     )
 }
 
@@ -48,6 +50,7 @@ data class StoryVideoResponseDto(
     @SerialName("aspect_ratio") val aspectRatio: String = "16:9",
     @SerialName("total_duration_seconds") val totalDurationSeconds: Int = 60,
     @SerialName("video_url") val videoUrl: String? = null,
+    @SerialName("stream_url") val streamUrl: String? = null,
     val scenes: List<StoryVideoSceneDto> = emptyList(),
     val disclosure: String? = null,
 ) {
@@ -63,6 +66,7 @@ data class StoryVideoResponseDto(
         aspectRatio = aspectRatio,
         totalDurationSeconds = totalDurationSeconds,
         videoUrl = videoUrl,
+        streamUrl = streamUrl,
         scenes = scenes.map { it.toDomain() },
         disclosure = disclosure,
     )

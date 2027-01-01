@@ -1,15 +1,19 @@
 package com.sleepflow.data.repository
 
 import com.sleepflow.core.common.AppResult
+import com.sleepflow.core.dsa.BanditPickResult
 import com.sleepflow.core.network.ApiErrorParser
 import com.sleepflow.data.local.OfflineCacheStore
 import com.sleepflow.data.remote.SleepFlowApi
+import com.sleepflow.data.remote.dto.BanditPickRequestDto
 import com.sleepflow.data.remote.dto.FeedbackCreateRequestDto
 import com.sleepflow.data.remote.dto.RecommendationRequestDto
+import com.sleepflow.data.remote.dto.SleepArcRequestDto
 import com.sleepflow.domain.model.ContentMode
 import com.sleepflow.domain.model.FeedbackType
 import com.sleepflow.domain.model.RecommendedStory
 import com.sleepflow.domain.model.SessionStage
+import com.sleepflow.domain.model.SleepArcPlan
 import com.sleepflow.domain.repository.AuthRepository
 import com.sleepflow.domain.repository.RecommendationRepository
 import java.io.IOException
@@ -88,6 +92,34 @@ class RecommendationRepositoryImpl(
                 rating = rating,
             ),
         )
+    }
+
+    override suspend fun buildSleepArc(
+        targetDurationMinutes: Int,
+        calmnessSlope: String,
+        seedTopic: String?,
+    ): AppResult<SleepArcPlan> = withSingleRefresh {
+        api.buildSleepArc(
+            SleepArcRequestDto(
+                targetDurationMinutes = targetDurationMinutes,
+                calmnessSlope = calmnessSlope,
+                seedTopic = seedTopic,
+                includeChunks = true,
+            ),
+        ).toDomain()
+    }
+
+    override suspend fun banditPick(
+        context: String,
+        explorationTemperature: Float,
+    ): AppResult<BanditPickResult> = withSingleRefresh {
+        api.banditPick(
+            BanditPickRequestDto(
+                context = context,
+                explorationTemperature = explorationTemperature,
+                includeChunks = false,
+            ),
+        ).toDomain()
     }
 
     private suspend fun <T> withSingleRefresh(block: suspend () -> T): AppResult<T> {

@@ -18,5 +18,10 @@ object SleepFlowRoutes {
     const val INTEGRATIONS = "integrations"
     const val AUTOMATION = "automation"
     const val AUTOMATION_AUTORUN = "automation/autorun"
+    const val BREATHING = "studio/breathing"
+    const val SOUNDSCAPES = "studio/soundscapes"
+    const val CONSTELLATION = "studio/constellation"
+    const val SLEEP_ARC = "studio/sleep_arc"
+    const val ARCHITECT = "studio/architect"
     const val SETTINGS = "settings"
 }

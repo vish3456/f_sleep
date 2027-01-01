@@ -3,6 +3,7 @@ from uuid import UUID
 
 from fastapi import Depends
 
+from app.repositories.feedback_repository import FeedbackRepository, get_feedback_repository
 from app.repositories.intelligence_repository import (
     IntelligenceRepository,
     get_intelligence_repository,
@@ -11,6 +12,9 @@ from app.repositories.user_repository import UserRepository, get_user_repository
 from app.schemas.intelligence import (
     AnalyzeContentRequest,
     AnalyzeContentResponse,
+    BedtimeReasonRequest,
+    BedtimeReasonResponse,
+    ConstellationResponse,
     ContentSignalResponse,
     IntelligenceFeedbackRequest,
     InterestHorizon,
@@ -22,7 +26,9 @@ from app.schemas.intelligence import (
     UserInterestProfileResponse,
 )
 from app.services.content.shared_content_service import classify_shared_content
+from app.services.intelligence.bedtime_reasoner import reason_bedtime_night
 from app.services.intelligence.embeddings import EmbeddingProvider, get_embedding_provider
+from app.services.intelligence.interest_graph import build_user_constellation
 
 
 def _to_profile_item(doc: dict[str, Any]) -> InterestProfileItemResponse:
@@ -62,10 +68,12 @@ class IntelligenceService:
         intel_repo: IntelligenceRepository,
         user_repo: UserRepository,
         embedding_provider: EmbeddingProvider,
+        feedback_repo: FeedbackRepository | None = None,
     ) -> None:
         self._intel_repo = intel_repo
         self._user_repo = user_repo
         self._embedding_provider = embedding_provider
+        self._feedback_repo = feedback_repo
 
     async def analyze_content(self, payload: AnalyzeContentRequest) -> AnalyzeContentResponse:
         category, topics, language, suitability, note = classify_shared_content(
@@ -237,14 +245,69 @@ class IntelligenceService:
             removed_signals=removed_s,
         )
 
+    async def get_constellation(
+        self,
+        user_id: UUID,
+        *,
+        source_topic: str | None = None,
+        target_topic: str | None = None,
+    ) -> ConstellationResponse:
+        profiles = await self._hydrate_from_onboarding_if_empty(user_id)
+        onboarding_interests = await self._user_repo.get_interests(user_id)
+        return build_user_constellation(
+            profiles=profiles,
+            onboarding_interests=onboarding_interests,
+            source_topic=source_topic,
+            target_topic=target_topic,
+        )
+
+    async def reason_night(
+        self,
+        user_id: UUID,
+        payload: BedtimeReasonRequest,
+    ) -> BedtimeReasonResponse:
+        profiles = await self._hydrate_from_onboarding_if_empty(user_id)
+        settings_doc = await self._user_repo.get_settings(user_id) or {}
+        language_code = str(settings_doc.get("language_code") or "en")
+        avoided_topics: set[str] = set()
+        interests: list[str] = []
+        for pdoc in profiles:
+            key = str(pdoc["topic"]).strip().lower()
+            if pdoc.get("is_avoided"):
+                avoided_topics.add(key)
+            else:
+                interests.append(key)
+
+        skip_rate = 0.0
+        if self._feedback_repo is not None:
+            fb_docs = await self._feedback_repo.list_user_feedback(user_id, limit=30)
+            if fb_docs:
+                skips = sum(1 for fb in fb_docs if fb.get("feedback_type") == "skip")
+                skip_rate = skips / len(fb_docs)
+
+        return reason_bedtime_night(
+            mood=payload.mood,
+            energy_level=payload.energy_level,
+            available_minutes=payload.available_minutes,
+            hour_of_day=payload.hour_of_day,
+            requested_topic=payload.requested_topic,
+            exploration_temperature=payload.exploration_temperature,
+            language_code=language_code,
+            user_interests=interests,
+            avoided_topics=avoided_topics,
+            recent_skip_rate=skip_rate,
+        )
+
 
 def get_intelligence_service(
     intel_repo: IntelligenceRepository = Depends(get_intelligence_repository),
     user_repo: UserRepository = Depends(get_user_repository),
     embedding_provider: EmbeddingProvider = Depends(get_embedding_provider),
+    feedback_repo: FeedbackRepository = Depends(get_feedback_repository),
 ) -> IntelligenceService:
     return IntelligenceService(
         intel_repo=intel_repo,
         user_repo=user_repo,
         embedding_provider=embedding_provider,
+        feedback_repo=feedback_repo,
     )

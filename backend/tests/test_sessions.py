@@ -43,10 +43,55 @@ def test_session_routes_require_auth(monkeypatch):
     sid = str(uuid4())
     assert client.post("/api/v1/sessions", json={}).status_code == 401
     assert client.get("/api/v1/sessions").status_code == 401
+    assert client.get("/api/v1/sessions/insights").status_code == 401
     assert client.get(f"/api/v1/sessions/{sid}").status_code == 401
     assert client.patch(f"/api/v1/sessions/{sid}", json={"current_stage": "wind_down"}).status_code == 401
     assert client.post(f"/api/v1/sessions/{sid}/complete", json={}).status_code == 401
     assert client.post(f"/api/v1/sessions/{sid}/events", json={"event_type": "pause"}).status_code == 401
+
+
+def test_session_insights_isolated_and_non_clinical(monkeypatch):
+    client, headers1, headers2, _ = _setup(monkeypatch)
+    try:
+        empty = client.get("/api/v1/sessions/insights", headers=headers1)
+        assert empty.status_code == 200
+        assert empty.json()["total_sessions"] == 0
+        assert "not medical" in empty.json()["disclaimer"].lower()
+
+        s1 = client.post(
+            "/api/v1/sessions",
+            headers=headers1,
+            json={"configured_duration_minutes": 45, "content_mode": "hybrid"},
+        )
+        assert s1.status_code == 201
+        sid1 = s1.json()["session"]["session_id"]
+        client.post(
+            f"/api/v1/sessions/{sid1}/complete",
+            headers=headers1,
+            json={"completion_status": "completed"},
+        )
+
+        s2 = client.post(
+            "/api/v1/sessions",
+            headers=headers1,
+            json={"configured_duration_minutes": 30, "content_mode": "ai_generated"},
+        )
+        assert s2.status_code == 201
+
+        insights1 = client.get("/api/v1/sessions/insights", headers=headers1)
+        insights2 = client.get("/api/v1/sessions/insights", headers=headers2)
+        assert insights1.status_code == 200
+        data1 = insights1.json()
+        assert data1["total_sessions"] == 2
+        assert data1["completed_sessions"] == 1
+        assert data1["total_calm_minutes"] == 75
+        assert data1["average_duration_minutes"] == 38
+        assert "not medical" in data1["disclaimer"].lower()
+
+        assert insights2.status_code == 200
+        assert insights2.json()["total_sessions"] == 0
+    finally:
+        app.dependency_overrides.clear()
 
 
 def test_session_lifecycle_idempotency_events_and_isolation(monkeypatch):

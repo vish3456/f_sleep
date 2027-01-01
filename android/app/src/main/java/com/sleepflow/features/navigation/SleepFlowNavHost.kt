@@ -1,5 +1,8 @@
 package com.sleepflow.features.navigation
 
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -14,7 +17,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.sleepflow.core.common.AppContainer
 import com.sleepflow.domain.model.IncomingSharePayload
+import com.sleepflow.domain.model.RecommendedStory
+import com.sleepflow.features.architect.CognitiveArchitectRoute
 import com.sleepflow.features.authentication.AuthRoute
+import com.sleepflow.features.breathing.BreathingStudioRoute
+import com.sleepflow.features.constellation.ConstellationRoute
 import com.sleepflow.features.history.HistoryRoute
 import com.sleepflow.features.home.HomeRoute
 import com.sleepflow.features.automation.ExhaustedModeRoute
@@ -30,6 +37,8 @@ import com.sleepflow.features.playback.SessionPlayerRoute
 import com.sleepflow.features.settings.SettingsRoute
 import com.sleepflow.features.sharing.ShareIntakeRoute
 import com.sleepflow.features.sleep.TimerConfigScreen
+import com.sleepflow.features.sleeparc.SleepArcRoute
+import com.sleepflow.features.soundscape.SoundscapeStudioRoute
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -42,6 +51,12 @@ fun SleepFlowNavHost(
     val navController = rememberNavController()
     var homeRefreshKey by remember { mutableIntStateOf(0) }
     var activeSharePayload by remember { mutableStateOf<IncomingSharePayload?>(null) }
+    var pendingStoryTopic by remember { mutableStateOf<String?>(null) }
+    var pendingStoryStyle by remember { mutableStateOf<String?>(null) }
+    var pendingArcQueue by remember { mutableStateOf<List<RecommendedStory>>(emptyList()) }
+    var pendingArcMinutes by remember { mutableStateOf<Int?>(null) }
+    var pendingStorySpeed by remember { mutableStateOf<Float?>(null) }
+    var pendingNightDim by remember { mutableStateOf(false) }
     var isAuthenticated by remember { mutableStateOf(false) }
     val pendingShare by pendingShareFlow.collectAsState()
 
@@ -63,6 +78,10 @@ fun SleepFlowNavHost(
     NavHost(
         navController = navController,
         startDestination = SleepFlowRoutes.SPLASH,
+        enterTransition = { fadeIn(animationSpec = tween(260)) },
+        exitTransition = { fadeOut(animationSpec = tween(220)) },
+        popEnterTransition = { fadeIn(animationSpec = tween(240)) },
+        popExitTransition = { fadeOut(animationSpec = tween(200)) },
     ) {
         composable(SleepFlowRoutes.SPLASH) {
             SplashRoute(
@@ -171,13 +190,31 @@ fun SleepFlowNavHost(
                 profileRepository = container.profileRepository,
                 automationRepository = container.automationRepository,
                 refreshKey = homeRefreshKey,
-                onStartNightClick = { navController.navigate(SleepFlowRoutes.SESSION_PLAYER) },
+                onStartNightClick = {
+                    pendingStoryTopic = null
+                    pendingStoryStyle = null
+                    pendingArcQueue = emptyList()
+                    pendingArcMinutes = null
+                    navController.navigate(SleepFlowRoutes.SESSION_PLAYER)
+                },
+                onStartCustomStory = { topic, styleKey ->
+                    pendingStoryTopic = topic
+                    pendingStoryStyle = styleKey
+                    pendingArcQueue = emptyList()
+                    pendingArcMinutes = null
+                    navController.navigate(SleepFlowRoutes.SESSION_PLAYER)
+                },
                 onToggleExhaustedAutoRun = {
                     navController.navigate(SleepFlowRoutes.AUTOMATION_AUTORUN)
                 },
                 onOpenExhaustedModeClick = {
                     navController.navigate(SleepFlowRoutes.AUTOMATION)
                 },
+                onBreathingClick = { navController.navigate(SleepFlowRoutes.BREATHING) },
+                onSoundscapesClick = { navController.navigate(SleepFlowRoutes.SOUNDSCAPES) },
+                onConstellationClick = { navController.navigate(SleepFlowRoutes.CONSTELLATION) },
+                onSleepArcClick = { navController.navigate(SleepFlowRoutes.SLEEP_ARC) },
+                onArchitectClick = { navController.navigate(SleepFlowRoutes.ARCHITECT) },
                 onEditInterestsClick = { navController.navigate(SleepFlowRoutes.INTERESTS_EDIT) },
                 onLibraryClick = { navController.navigate(SleepFlowRoutes.LIBRARY) },
                 onHistoryClick = { navController.navigate(SleepFlowRoutes.HISTORY) },
@@ -185,7 +222,85 @@ fun SleepFlowNavHost(
             )
         }
 
+        composable(SleepFlowRoutes.BREATHING) {
+            BreathingStudioRoute(
+                onBackClick = { navController.popBackStack() },
+                onContinueToStory = {
+                    pendingStoryTopic = null
+                    pendingStoryStyle = null
+                    navController.navigate(SleepFlowRoutes.SESSION_PLAYER)
+                },
+            )
+        }
+
+        composable(SleepFlowRoutes.SOUNDSCAPES) {
+            SoundscapeStudioRoute(
+                engine = container.soundscapeEngine,
+                onBackClick = { navController.popBackStack() },
+            )
+        }
+
+        composable(SleepFlowRoutes.CONSTELLATION) {
+            ConstellationRoute(
+                intelligenceRepository = container.intelligenceRepository,
+                onBackClick = { navController.popBackStack() },
+                onPlayTopicStory = { prompt, styleKey ->
+                    pendingStoryTopic = prompt
+                    pendingStoryStyle = styleKey
+                    pendingArcQueue = emptyList()
+                    pendingArcMinutes = null
+                    navController.navigate(SleepFlowRoutes.SESSION_PLAYER)
+                },
+            )
+        }
+
+        composable(SleepFlowRoutes.SLEEP_ARC) {
+            SleepArcRoute(
+                recommendationRepository = container.recommendationRepository,
+                onBackClick = { navController.popBackStack() },
+                onPlaySleepArc = { queue, targetMinutes ->
+                    pendingStoryTopic = null
+                    pendingStoryStyle = null
+                    pendingArcQueue = queue
+                    pendingArcMinutes = targetMinutes
+                    navController.navigate(SleepFlowRoutes.SESSION_PLAYER)
+                },
+            )
+        }
+
+        composable(SleepFlowRoutes.ARCHITECT) {
+            CognitiveArchitectRoute(
+                intelligenceRepository = container.intelligenceRepository,
+                recommendationRepository = container.recommendationRepository,
+                soundscapeEngine = container.soundscapeEngine,
+                onBackClick = { navController.popBackStack() },
+                onLaunchBlueprint = { bp ->
+                    pendingStoryTopic = bp.storyPrompt
+                    pendingStoryStyle = bp.narrationStyle
+                    pendingArcQueue = emptyList()
+                    pendingArcMinutes = bp.timerMinutes
+                    pendingStorySpeed = bp.narrationSpeed
+                    pendingNightDim = bp.enableNightDim
+                    navController.navigate(SleepFlowRoutes.SESSION_PLAYER)
+                },
+            )
+        }
+
         composable(SleepFlowRoutes.SESSION_PLAYER) {
+            val launchTopic = remember { pendingStoryTopic }
+            val launchStyle = remember { pendingStoryStyle }
+            val launchArcQueue = remember { pendingArcQueue }
+            val launchArcMinutes = remember { pendingArcMinutes }
+            val launchSpeed = remember { pendingStorySpeed }
+            val launchNightDim = remember { pendingNightDim }
+            LaunchedEffect(Unit) {
+                pendingStoryTopic = null
+                pendingStoryStyle = null
+                pendingArcQueue = emptyList()
+                pendingArcMinutes = null
+                pendingStorySpeed = null
+                pendingNightDim = false
+            }
             SessionPlayerRoute(
                 profileRepository = container.profileRepository,
                 contentRepository = container.contentRepository,
@@ -195,6 +310,13 @@ fun SleepFlowNavHost(
                 savedContentRepository = container.savedContentRepository,
                 narrationEngineFactory = { container.createNarrationEngine() },
                 voiceInputEngineFactory = { container.createVoiceInputEngine() },
+                soundscapeEngine = container.soundscapeEngine,
+                initialTopic = launchTopic,
+                initialStyle = launchStyle,
+                initialArcQueue = launchArcQueue,
+                initialArcDurationMinutes = launchArcMinutes,
+                initialSpeed = launchSpeed,
+                initialNightDim = launchNightDim,
                 onExitToHome = { navController.popBackStack() },
             )
         }

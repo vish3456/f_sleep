@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 
 from app.core.security import AuthenticatedUser, get_current_user
 from app.schemas.content import (
@@ -150,6 +150,27 @@ async def get_story_video(
     service: StoryVideoService = Depends(get_story_video_service),
 ) -> StoryVideoResponse:
     return await service.get_video(current_user.user_id, content_id)
+
+
+@router.get("/{content_id}/video/scenes/{chunk_index}/image")
+async def get_story_video_scene_image(
+    content_id: UUID,
+    chunk_index: int,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: StoryVideoService = Depends(get_story_video_service),
+) -> Response:
+    data, media_type = await service.get_scene_image(current_user.user_id, content_id, chunk_index)
+    return Response(content=data, media_type=media_type)
+
+
+@router.get("/{content_id}/video/stream")
+async def stream_story_video(
+    content_id: UUID,
+    current_user: AuthenticatedUser = Depends(get_current_user),
+    service: StoryVideoService = Depends(get_story_video_service),
+) -> Response:
+    data, media_type = await service.stream_cloud_video(current_user.user_id, content_id)
+    return Response(content=data, media_type=media_type)
 
 
 @router.get("/{content_id}", response_model=ContentDetailResponse)
